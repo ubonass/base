@@ -11,13 +11,20 @@
 #include "platform_thread.h"
 
 #include <algorithm>
-#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+
+#include "absl/functional/any_invocable.h"
+#include "absl/strings/string_view.h"
+#include "platform_thread_types.h"
 
 #if !defined(__OS_WIN__)
 #include <sched.h>
 #endif
 
 #include "checks.h"
+
 namespace aegix::base {
 namespace {
 
@@ -29,7 +36,10 @@ int Win32PriorityFromThreadPriority(ThreadPriority priority) {
     case ThreadPriority::kNormal:
       return THREAD_PRIORITY_NORMAL;
     case ThreadPriority::kHigh:
+    case ThreadPriority::kVideo:
       return THREAD_PRIORITY_ABOVE_NORMAL;
+    case ThreadPriority::kAudio:
+      return THREAD_PRIORITY_HIGHEST;
     case ThreadPriority::kRealtime:
       return THREAD_PRIORITY_TIME_CRITICAL;
   }
@@ -41,14 +51,10 @@ bool SetPriority(ThreadPriority priority) {
 #if defined(__OS_WIN__)
   return SetThreadPriority(GetCurrentThread(),
                            Win32PriorityFromThreadPriority(priority)) != FALSE;
-#elif defined(__native_client__) || defined(__OS_FUCHSIA__) || \
+#elif defined(__OS_FUCHSIA__) || \
     (defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__))
   // Setting thread priorities is not supported in NaCl, Fuchsia or Emscripten
   // without pthreads.
-  return true;
-#elif defined(CHROMIUM_BUILD) && defined(__OS_LINUX__)
-  // TODO(tommi): Switch to the same mechanism as Chromium uses for changing
-  // thread priorities.
   return true;
 #else
   const int policy = SCHED_FIFO;
@@ -58,9 +64,8 @@ bool SetPriority(ThreadPriority priority) {
     return false;
   }
 
-  if (max_prio - min_prio <= 2) {
+  if (max_prio - min_prio <= 2)
     return false;
-  }
 
   // Convert webrtc priority to system priorities:
   sched_param param;
@@ -76,7 +81,11 @@ bool SetPriority(ThreadPriority priority) {
       param.sched_priority = (low_prio + top_prio - 1) / 2;
       break;
     case ThreadPriority::kHigh:
+    case ThreadPriority::kVideo:
       param.sched_priority = std::max(top_prio - 2, low_prio);
+      break;
+    case ThreadPriority::kAudio:
+      param.sched_priority = std::max(top_prio - 1, low_prio);
       break;
     case ThreadPriority::kRealtime:
       param.sched_priority = top_prio;
@@ -93,17 +102,17 @@ DWORD WINAPI RunPlatformThread(void* param) {
   // contains the result from GetLastError() and to make sure it does not
   // falsely report a Windows error we call SetLastError here.
   ::SetLastError(ERROR_SUCCESS);
-  auto function = static_cast<std::function<void()>*>(param);
-  (*function)();
+  auto function = static_cast<absl::AnyInvocable<void() &&>*>(param);
+  std::move (*function)();
   delete function;
   return 0;
 }
 #else
 void* RunPlatformThread(void* param) {
-  auto function = static_cast<std::function<void()>*>(param);
-  (*function)();
+  auto function = static_cast<absl::AnyInvocable<void() &&>*>(param);
+  std::move (*function)();
   delete function;
-  return 0;
+  return nullptr;
 }
 #endif  // defined(__OS_WIN__)
 
@@ -130,7 +139,7 @@ PlatformThread::~PlatformThread() {
 }
 
 PlatformThread PlatformThread::SpawnJoinable(
-    std::function<void()> thread_function,
+    absl::AnyInvocable<void() &&> thread_function,
     absl::string_view name,
     ThreadAttributes attributes) {
   return SpawnThread(std::move(thread_function), name, attributes,
@@ -138,7 +147,7 @@ PlatformThread PlatformThread::SpawnJoinable(
 }
 
 PlatformThread PlatformThread::SpawnDetached(
-    std::function<void()> thread_function,
+    absl::AnyInvocable<void() &&> thread_function,
     absl::string_view name,
     ThreadAttributes attributes) {
   return SpawnThread(std::move(thread_function), name, attributes,
@@ -158,37 +167,34 @@ bool PlatformThread::QueueAPC(PAPCFUNC function, ULONG_PTR data) {
 #endif
 
 void PlatformThread::Finalize() {
-  if (!handle_.has_value()) {
+  if (!handle_.has_value())
     return;
-  }
 #if defined(__OS_WIN__)
-  if (joinable_) {
+  if (joinable_)
     WaitForSingleObject(*handle_, INFINITE);
-  }
   CloseHandle(*handle_);
 #else
-  if (joinable_) {
+  if (joinable_)
     CHECK_EQ(0, pthread_join(*handle_, nullptr));
-  }
 #endif
   handle_ = std::nullopt;
 }
 
 PlatformThread PlatformThread::SpawnThread(
-    std::function<void()> thread_function,
+    absl::AnyInvocable<void() &&> thread_function,
     absl::string_view name,
     ThreadAttributes attributes,
     bool joinable) {
-  CHECK(thread_function);
-  CHECK(!name.empty());
+  DCHECK(thread_function);
+  DCHECK(!name.empty());
   // TODO(tommi): Consider lowering the limit to 15 (limit on Linux).
-  CHECK(name.length() < 64);
-  auto start_thread_function_ptr =
-      new std::function<void()>([thread_function = std::move(thread_function),
-                                 name = std::string(name), attributes] {
+  DCHECK(name.length() < 64);
+  auto start_thread_function_ptr = new absl::AnyInvocable<void() &&>(
+      [thread_function = std::move(thread_function), name = std::string(name),
+       attributes]() mutable {
         SetCurrentThreadName(name.c_str());
         SetPriority(attributes.priority);
-        thread_function();
+        std::move(thread_function)();
       });
 #if defined(__OS_WIN__)
   // See bug 2902 for background on STACK_SIZE_PARAM_IS_A_RESERVATION.

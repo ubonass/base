@@ -32,7 +32,7 @@ int64_t CurrentTimeNanos();
 
 int64_t CurrentTimeMicros();
 
-int64_t CurrentTimeMillisecs();
+int64_t CurrentTimeMillis();
 
 Timestamp CurrentTimestamp();
 

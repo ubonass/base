@@ -9,8 +9,14 @@ add_library(aegix_base STATIC
   time_utils.cc
   units/time_delta.cc
   units/timestamp.cc
-  task_queue_base.cc
+  task_queue/task_queue_base.cc
 )
+
+if (WIN32)
+  target_sources(aegix_base PRIVATE
+    task_queue/task_queue_win.cc
+  )
+endif()
 
 # Public headers are in this directory; consumers only need to include "aegix_base.h".
 target_include_directories(aegix_base PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
@@ -35,8 +41,8 @@ if(MSVC)
   # /wd4127: absl triggers "conditional expression is constant" when included
   # with "..." style. Declared INTERFACE so all consumers inherit it automatically.
   target_compile_options(aegix_base
-    PRIVATE   /W4 /WX /wd4127
-    INTERFACE /wd4127
+    PRIVATE   /W4 /WX /wd4127 /wd4100
+    INTERFACE /wd4127 /wd4100
   )
 else()
   # GCC / Clang: enable common warnings and treat as errors.

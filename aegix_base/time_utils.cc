@@ -21,17 +21,11 @@ int64_t CurrentTimeNanos() {
 }
 
 int64_t CurrentTimeMicros() {
-  auto now = std::chrono::steady_clock::now();
-  return std::chrono::duration_cast<std::chrono::microseconds>(
-             now.time_since_epoch())
-      .count();
+  return CurrentTimeNanos() / kNumNanosecsPerMicrosec;
 }
 
-int64_t CurrentTimeMillisecs() {
-  auto now = std::chrono::steady_clock::now();
-  return std::chrono::duration_cast<std::chrono::milliseconds>(
-             now.time_since_epoch())
-      .count();
+int64_t CurrentTimeMillis() {
+  return CurrentTimeNanos() / kNumNanosecsPerMillisec;
 }
 
 Timestamp CurrentTimestamp() {
