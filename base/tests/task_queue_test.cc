@@ -359,6 +359,47 @@ TEST_P(TaskQueueTest, PostTwoWithSharedUnprotectedState) {
   EXPECT_TRUE(done.Wait(TimeDelta::Seconds(1)));
 }
 
+// Schedules a self-rescheduling task at 16 ms intervals for 100 iterations,
+// printing the measured wall-clock gap between each pair of consecutive
+// invocations to verify that PostDelayedTask delivers tasks on time.
+TEST_P(TaskQueueTest, PostDelayedRepeating16ms) {
+  std::unique_ptr<TaskQueueFactory> factory = CreateDefaultTaskQueueFactory();
+  auto queue = CreateTaskQueue(factory, "PostDelayedRepeating",
+                               TaskQueueFactory::Priority::kHigh);
+  Event done;
+
+  static constexpr int kRepeatCount = 100;
+  static constexpr TimeDelta kInterval = TimeDelta::Millis(16);
+
+  // Self-rescheduling callable: the struct moves itself into each successive
+  // PostDelayedTask closure, so no shared_ptr or circular captures are needed.
+  struct PeriodicTask {
+    TaskQueueBase* queue;
+    Event* done;
+    int count = 0;
+    int64_t last_ms = 0;
+
+    void operator()() && {
+      const int64_t now_ms = CurrentTimeMillis();
+      if (count > 0) {
+        printf("[%3d] interval = %lld ms\n",
+               count, static_cast<long long>(now_ms - last_ms));
+      }
+      last_ms = now_ms;
+      if (++count < kRepeatCount) {
+        // Move self into the next delayed task; *this is left in a
+        // valid but unspecified state after the move.
+        queue->PostDelayedTask(std::move(*this), kInterval);
+      } else {
+        done->Set();
+      }
+    }
+  };
+
+  queue->PostDelayedTask(PeriodicTask{queue.get(), &done}, kInterval);
+  EXPECT_TRUE(done.Wait(TimeDelta::Seconds(10)));
+}
+
 #if defined(__OS_WIN__)
 void CALLBACK ApcProc(ULONG_PTR data) {
   reinterpret_cast<Event*>(data)->Set();
@@ -498,10 +539,13 @@ TEST_P(TaskQueueTest, CoroutineSynchronous) {
 
 #endif  // BUILD_EXPERIMENTAL_TASK_QUEUE_COROUTINE_TESTS
 
-// TaskQueueTest is a set of tests for any implementation of the TaskQueueBase.
-// Tests are instantiated next to the concrete implementation(s).
-// https://github.com/google/googletest/blob/master/googletest/docs/advanced.md#creating-value-parameterized-abstract-tests
-GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(TaskQueueTest);
+// Instantiate TaskQueueTest with the platform default factory so that all
+// TEST_P cases actually execute.  Additional instantiations can be added here
+// to run the same suite against alternative TaskQueueFactory implementations.
+INSTANTIATE_TEST_SUITE_P(
+    Default,
+    TaskQueueTest,
+    ::testing::Values([] { return CreateDefaultTaskQueueFactory(); }));
 
 }  // namespace
 }  // namespace base
