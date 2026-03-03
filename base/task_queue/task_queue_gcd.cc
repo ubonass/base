@@ -25,7 +25,7 @@
 #include "gcd_helpers.h"
 #include "units/time_delta.h"
 
-namespace aegix::base {
+namespace base {
 namespace {
 
 // TODO(crbug.com/470337728): make use of QoS instead of dispatch queue
@@ -170,4 +170,4 @@ std::unique_ptr<TaskQueueFactory> CreateTaskQueueGcdFactory() {
   return std::make_unique<TaskQueueGcdFactory>();
 }
 
-}  // namespace aegix::base
+}  // namespace base

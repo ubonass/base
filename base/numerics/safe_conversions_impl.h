@@ -16,7 +16,7 @@
 #include <cstddef>
 #include <limits>
 
-namespace aegix::base {
+namespace base {
 namespace internal {
 
 enum DstSign { DST_UNSIGNED, DST_SIGNED };
@@ -175,6 +175,6 @@ inline constexpr RangeCheckResult RangeCheck(Src value) {
 }
 
 }  // namespace internal
-}  // namespace aegix::base
+}  // namespace base
 
 #endif  // BASE_NUMERICS_SAFE_CONVERSIONS_IMPL_H_

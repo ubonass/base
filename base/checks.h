@@ -23,7 +23,7 @@
 #include "macros.h"
 #include "numerics/safe_compare.h"
 
-namespace aegix::base {
+namespace base {
 namespace checks_impl {
 
 enum class CheckArgType : int8_t {
@@ -302,19 +302,19 @@ void UnreachableCodeReached();
 // condition being unused).
 #define EAT_STREAM_PARAMETERS(condition)                         \
   (condition) ? static_cast<void>(0)                             \
-              : ::aegix::base::checks_impl::FatalLogCall<false>( \
+              : ::base::checks_impl::FatalLogCall<false>( \
                     __FILE__, __LINE__, #condition, false) &     \
-                    ::aegix::base::checks_impl::LogStreamer<>()
+                    ::base::checks_impl::LogStreamer<>()
 
 // Call EAT_STREAM_PARAMETERS with an argument that fails to compile if
 // values of the same types as `a` and `b` can't be compared with the given
 // operation, and that would evaluate `a` and `b` if evaluated.
 #define EAT_STREAM_PARAMETERS_OP(op, val1, val2)                  \
-  ::aegix::base::Safe##name((val1), (val2))                       \
+  ::base::Safe##name((val1), (val2))                       \
       ? static_cast<void>(0)                                      \
-      : ::aegix::base::checks_impl::FatalLogCall<true>(           \
+      : ::base::checks_impl::FatalLogCall<true>(           \
             __FILE__, __LINE__, #val1 " " #op " " #val2, false) & \
-            ::aegix::base::checks_impl::LogStreamer<>() << (val1) << (val2)
+            ::base::checks_impl::LogStreamer<>() << (val1) << (val2)
 
 // CHECK dies with a fatal error if condition is not true. It is *not*
 // controlled by NDEBUG or anything else, so the check will be executed
@@ -327,16 +327,16 @@ void UnreachableCodeReached();
 // Don't use this macro directly in your code, use CHECK_EQ et al below.
 #define CHECK(condition)                                         \
   (condition) ? static_cast<void>(0)                             \
-              : ::aegix::base::checks_impl::FatalLogCall<false>( \
+              : ::base::checks_impl::FatalLogCall<false>( \
                     __FILE__, __LINE__, #condition, true) &      \
-                    ::aegix::base::checks_impl::LogStreamer<>()
+                    ::base::checks_impl::LogStreamer<>()
 
 #define CHECK_OP(name, op, val1, val2)                           \
-  ::aegix::base::Safe##name((val1), (val2))                      \
+  ::base::Safe##name((val1), (val2))                      \
       ? static_cast<void>(0)                                     \
-      : ::aegix::base::checks_impl::FatalLogCall<true>(          \
+      : ::base::checks_impl::FatalLogCall<true>(          \
             __FILE__, __LINE__, #val1 " " #op " " #val2, true) & \
-            ::aegix::base::checks_impl::LogStreamer<>() << (val1) << (val2)
+            ::base::checks_impl::LogStreamer<>() << (val1) << (val2)
 
 #define CHECK_EQ(val1, val2) CHECK_OP(Eq, ==, val1, val2)
 #define CHECK_NE(val1, val2) CHECK_OP(Ne, !=, val1, val2)
@@ -373,14 +373,14 @@ void UnreachableCodeReached();
 // assert that a point in the code is never reached.
 #define CHECK_NOTREACHED()                              \
   do {                                                  \
-    ::aegix::base::checks_impl::UnreachableCodeReached( \
+    ::base::checks_impl::UnreachableCodeReached( \
         UNREACHABLE_FILE_AND_LINE_CALL_ARGS);           \
   } while (0)
 
 #define FATAL()                                                       \
-  ::aegix::base::checks_impl::FatalLogCall<false>(__FILE__, __LINE__, \
+  ::base::checks_impl::FatalLogCall<false>(__FILE__, __LINE__, \
                                                   "FATAL()") &        \
-      ::aegix::base::checks_impl::LogStreamer<>()
+      ::base::checks_impl::LogStreamer<>()
 
 // Performs the integer division a/b and returns the result. CHECKs that the
 // remainder is zero.
@@ -399,6 +399,6 @@ inline T CheckedDivExact(T a, T b) {
     }                                           \
   }
 
-}  // namespace aegix::base
+}  // namespace base
 
 #endif  // BASE_CHECKS_H

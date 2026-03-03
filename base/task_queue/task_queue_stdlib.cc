@@ -27,7 +27,7 @@
 #include "time_utils.h"
 #include "units/time_delta.h"
 
-namespace aegix::base {
+namespace base {
 namespace {
 
 ThreadPriority TaskQueuePriorityToThreadPriority(
@@ -316,4 +316,4 @@ std::unique_ptr<TaskQueueFactory> CreateTaskQueueStdlibFactory() {
   return std::make_unique<TaskQueueStdlibFactory>();
 }
 
-}  // namespace aegix::base
+}  // namespace base

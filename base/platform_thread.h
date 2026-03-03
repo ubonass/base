@@ -21,7 +21,7 @@
 #include <pthread.h>  // IWYU pragma: keep
 #endif
 
-namespace aegix::base {
+namespace base {
 
 enum class ThreadPriority {
   kLow = 1,
@@ -118,6 +118,6 @@ class PlatformThread final {
   bool joinable_ = false;
 };
 
-}  // namespace aegix::base
+}  // namespace base
 
 #endif  // BASE_PLATFORM_THREAD_H_

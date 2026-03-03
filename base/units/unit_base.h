@@ -11,7 +11,7 @@
 #include "numerics/divide_round.h"
 #include "numerics/safe_conversions.h"
 
-namespace aegix::base {
+namespace base {
 namespace units_impl {
 
 // UnitBase is a base class for implementing custom value types with a specific
@@ -289,6 +289,6 @@ inline constexpr Unit_T operator-(RelativeUnit<Unit_T> other) {
 
 }  // namespace units_impl
 
-}  // namespace aegix::base
+}  // namespace base
 
 #endif  // BASE_UNITS_UNIT_BASE_H_

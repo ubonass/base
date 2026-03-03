@@ -15,7 +15,7 @@
 #include "absl/strings/str_cat.h"
 #include "absl/strings/str_format.h"
 
-namespace aegix::base {
+namespace base {
 
 std::string ToString(TimeDelta value) {
   // Handle special infinity cases
@@ -41,4 +41,4 @@ std::string ToString(TimeDelta value) {
   return absl::StrCat(value.seconds(), " s");
 }
 
-}  // namespace aegix::base
+}  // namespace base

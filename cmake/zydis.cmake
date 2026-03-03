@@ -35,6 +35,6 @@ if(IS_DIRECTORY "${zydis_SOURCE_DIR}")
 
   _zydis_collect_targets(_zydis_targets "${zydis_SOURCE_DIR}")
   foreach(_t IN LISTS _zydis_targets)
-    set_target_properties("${_t}" PROPERTIES FOLDER "third_party/zydis")
+    set_target_properties("${_t}" PROPERTIES FOLDER "${PROJECT_NAME}/third_party/zydis")
   endforeach()
 endif()

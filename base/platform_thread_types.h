@@ -31,7 +31,7 @@
 #endif
 #endif
 // clang-format on
-namespace aegix::base {
+namespace base {
 #if defined(_WIN32)
 typedef DWORD PlatformThreadId;
 typedef DWORD PlatformThreadRef;
@@ -57,5 +57,5 @@ bool IsThreadRefEqual(const PlatformThreadRef& a, const PlatformThreadRef& b);
 // Sets the current thread name.
 void SetCurrentThreadName(const char* name);
 
-}  // namespace aegix::base
+}  // namespace base
 #endif  // BASE_PLATFORM_THREAD_TYPES_H_

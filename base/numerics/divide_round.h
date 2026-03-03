@@ -6,7 +6,7 @@
 #include "checks.h"
 #include "numerics/safe_compare.h"
 
-namespace aegix::base {
+namespace base {
 
 template <typename Dividend, typename Divisor>
 inline auto constexpr DivideRoundUp(Dividend dividend, Divisor divisor) {
@@ -45,6 +45,6 @@ inline auto constexpr DivideRoundToNearest(Dividend dividend, Divisor divisor) {
   return quotient;
 }
 
-}  // namespace aegix::base
+}  // namespace base
 
 #endif  // BASE_NUMERICS_DIVIDE_ROUND_H_

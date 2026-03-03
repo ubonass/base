@@ -18,7 +18,7 @@
 #include "checks.h"
 #include "numerics/safe_conversions_impl.h"
 
-namespace aegix::base {
+namespace base {
 
 // Convenience function that returns true if the supplied value is in range
 // for the destination type.
@@ -69,6 +69,6 @@ inline constexpr Dst saturated_cast(Src value) {
   CHECK_NOTREACHED();
 }
 
-}  // namespace aegix::base
+}  // namespace base
 
 #endif  // BASE_NUMERICS_SAFE_CONVERSIONS_H_

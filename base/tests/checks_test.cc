@@ -1,9 +1,11 @@
-﻿#include <gtest/gtest.h>
+﻿#include "checks.h"
+
+#include <gtest/gtest.h>
 
 #include <string>
 
-#include "base/checks.h"
-#include "base/logging.h"
+#include "logging.h"
+
 
 // =============================================================================
 // Log capture
@@ -12,7 +14,7 @@
 namespace {
 std::string g_last_log;
 
-void CapturingCallback(aegix::base::LogLevel /*level*/, const char* msg) {
+void CapturingCallback(base::LogLevel /*level*/, const char* msg) {
   g_last_log = msg ? msg : "";
 }
 }  // namespace
@@ -21,9 +23,9 @@ class ChecksFixture : public ::testing::Test {
  protected:
   void SetUp() override {
     g_last_log.clear();
-    aegix::base::SetLogCallback(CapturingCallback);
+    base::SetLogCallback(CapturingCallback);
   }
-  void TearDown() override { aegix::base::SetLogCallback(nullptr); }
+  void TearDown() override { base::SetLogCallback(nullptr); }
 };
 
 // =============================================================================
@@ -31,12 +33,12 @@ class ChecksFixture : public ::testing::Test {
 // Verifies the checks ↔ logging integration without killing the process.
 // =============================================================================
 TEST_F(ChecksFixture, WriteFatalLogCapturesMessage) {
-  aegix::base::checks_impl::WriteFatalLog("expected content", false);
+  base::checks_impl::WriteFatalLog("expected content", false);
   EXPECT_NE(g_last_log.find("expected content"), std::string::npos);
 }
 
 TEST_F(ChecksFixture, WriteFatalLogWithFileAndLineIncludesDetail) {
-  aegix::base::checks_impl::WriteFatalLog("src/foo.cc", 99, "detail msg",
+  base::checks_impl::WriteFatalLog("src/foo.cc", 99, "detail msg",
                                           false);
   EXPECT_NE(g_last_log.find("detail msg"), std::string::npos);
 }

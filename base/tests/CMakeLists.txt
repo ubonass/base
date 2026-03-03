@@ -29,31 +29,31 @@ if(IS_DIRECTORY "${googletest_SOURCE_DIR}")
 
   _gtest_collect_targets(_gtest_targets "${googletest_SOURCE_DIR}")
   foreach(_t IN LISTS _gtest_targets)
-    set_target_properties("${_t}" PROPERTIES FOLDER "third_party/googletest")
+    set_target_properties("${_t}" PROPERTIES FOLDER "${PROJECT_NAME}/third_party/googletest")
   endforeach()
 endif()
 
 # ---------------------------------------------------------------------------
 # Test executable
 # ---------------------------------------------------------------------------
-add_executable(base_checks_test
-  base_checks_test.cc
+add_executable(checks_test
+  checks_test.cc
 )
 
-target_link_libraries(base_checks_test
+target_link_libraries(checks_test
   PRIVATE
     GTest::gtest_main  # provides main()
-    base
+    ${PROJECT_NAME}
 )
 
-add_executable(base_event_test
-  base_event_test.cc
+add_executable(event_test
+  event_test.cc
 )
 
-target_link_libraries(base_event_test
+target_link_libraries(event_test
   PRIVATE
     GTest::gtest_main  # provides main()
-    base
+    ${PROJECT_NAME}
 )
 
 add_executable(task_queue_test
@@ -63,19 +63,19 @@ add_executable(task_queue_test
 target_link_libraries(task_queue_test
   PRIVATE
     GTest::gtest_main  # provides main()
-    base
+    ${PROJECT_NAME}
 )
 
 include(GoogleTest)
 
 set(TEST_EXECUTABLES
-  base_checks_test
-  base_event_test
+  checks_test
+  event_test
   task_queue_test
 )
 
 # display the tests in a "tests" folder in IDEs that support it (e.g. Visual Studio)
-set_target_properties(${TEST_EXECUTABLES} PROPERTIES FOLDER "tests")
+set_target_properties(${TEST_EXECUTABLES} PROPERTIES FOLDER "${PROJECT_NAME}/tests")
 
 foreach(test_executable IN LISTS TEST_EXECUTABLES)
   gtest_discover_tests(${test_executable}

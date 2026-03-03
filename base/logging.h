@@ -3,7 +3,7 @@
 
 #include <fmt/format.h>
 
-namespace aegix::base {
+namespace base {
 
 enum class LogLevel {
   kTrace,
@@ -61,6 +61,6 @@ template <typename... Args>
 void logTrace(fmt::format_string<Args...> fmt_str, Args&&... args) {
   Log<LogLevel::kTrace>(fmt_str, std::forward<Args>(args)...);
 }
-}  // namespace aegix::base
+}  // namespace base
 
 #endif  // BASE_LOGGING_H

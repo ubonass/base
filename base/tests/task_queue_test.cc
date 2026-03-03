@@ -13,6 +13,7 @@
 #include <coroutine>
 #endif
 
+#include <atomic>
 #include <cstdint>
 #include <memory>
 #include <utility>
@@ -27,20 +28,15 @@
 #include "absl/functional/any_invocable.h"
 #endif
 #include "absl/strings/string_view.h"
-#include "base/event.h"
-#include "base/time_utils.h"
-#include "base/units/time_delta.h"
-// #include "api/make_ref_counted.h"
-// #include "api/ref_count.h"
-// #include "rtc_base/ref_counter.h"
-// #include "test/gtest.h"
+#include "event.h"
+#include "time_utils.h"
+#include "units/time_delta.h"
 
-namespace aegix::base {
+namespace base {
 namespace {
 
 // Avoids a dependency to system_wrappers.
 void SleepFor(TimeDelta duration) {
-  ScopedAllowBaseSyncPrimitivesForTesting allow;
   Event event;
   event.Wait(duration);
 }
@@ -53,13 +49,13 @@ std::unique_ptr<TaskQueueBase, TaskQueueDeleter> CreateTaskQueue(
 }
 
 TEST_P(TaskQueueTest, Construct) {
-  std::unique_ptr<TaskQueueFactory> factory = GetParam()(nullptr);
+  std::unique_ptr<TaskQueueFactory> factory = CreateDefaultTaskQueueFactory();
   auto queue = CreateTaskQueue(factory, "Construct");
   EXPECT_FALSE(queue->IsCurrent());
 }
 
 TEST_P(TaskQueueTest, PostAndCheckCurrent) {
-  std::unique_ptr<TaskQueueFactory> factory = GetParam()(nullptr);
+  std::unique_ptr<TaskQueueFactory> factory = CreateDefaultTaskQueueFactory();
   Event event;
   auto queue = CreateTaskQueue(factory, "PostAndCheckCurrent");
 
@@ -77,7 +73,7 @@ TEST_P(TaskQueueTest, PostAndCheckCurrent) {
 }
 
 TEST_P(TaskQueueTest, PostCustomTask) {
-  std::unique_ptr<TaskQueueFactory> factory = GetParam()(nullptr);
+  std::unique_ptr<TaskQueueFactory> factory = CreateDefaultTaskQueueFactory();
   Event ran;
   auto queue = CreateTaskQueue(factory, "PostCustomImplementation");
 
@@ -96,7 +92,7 @@ TEST_P(TaskQueueTest, PostCustomTask) {
 }
 
 TEST_P(TaskQueueTest, PostDelayedZero) {
-  std::unique_ptr<TaskQueueFactory> factory = GetParam()(nullptr);
+  std::unique_ptr<TaskQueueFactory> factory = CreateDefaultTaskQueueFactory();
   Event event;
   auto queue = CreateTaskQueue(factory, "PostDelayedZero");
 
@@ -105,7 +101,7 @@ TEST_P(TaskQueueTest, PostDelayedZero) {
 }
 
 TEST_P(TaskQueueTest, PostFromQueue) {
-  std::unique_ptr<TaskQueueFactory> factory = GetParam()(nullptr);
+  std::unique_ptr<TaskQueueFactory> factory = CreateDefaultTaskQueueFactory();
   Event event;
   auto queue = CreateTaskQueue(factory, "PostFromQueue");
 
@@ -115,12 +111,12 @@ TEST_P(TaskQueueTest, PostFromQueue) {
 }
 
 TEST_P(TaskQueueTest, PostDelayed) {
-  std::unique_ptr<TaskQueueFactory> factory = GetParam()(nullptr);
+  std::unique_ptr<TaskQueueFactory> factory = CreateDefaultTaskQueueFactory();
   Event event;
   auto queue = CreateTaskQueue(factory, "PostDelayed",
                                TaskQueueFactory::Priority::kHigh);
 
-  int64_t start = TimeMillis();
+  int64_t start = CurrentTimeMillis();
   queue->PostDelayedTask(
       [&event, &queue] {
         EXPECT_TRUE(queue->IsCurrent());
@@ -128,7 +124,7 @@ TEST_P(TaskQueueTest, PostDelayed) {
       },
       TimeDelta::Millis(100));
   EXPECT_TRUE(event.Wait(TimeDelta::Seconds(1)));
-  int64_t end = TimeMillis();
+  int64_t end = CurrentTimeMillis();
   // These tests are a little relaxed due to how "powerful" our test bots can
   // be.  Most recently we've seen windows bots fire the callback after 94-99ms,
   // which is why we have a little bit of leeway backwards as well.
@@ -137,7 +133,7 @@ TEST_P(TaskQueueTest, PostDelayed) {
 }
 
 TEST_P(TaskQueueTest, PostMultipleDelayed) {
-  std::unique_ptr<TaskQueueFactory> factory = GetParam()(nullptr);
+  std::unique_ptr<TaskQueueFactory> factory = CreateDefaultTaskQueueFactory();
   auto queue = CreateTaskQueue(factory, "PostMultipleDelayed");
 
   std::vector<Event> events(100);
@@ -156,7 +152,7 @@ TEST_P(TaskQueueTest, PostMultipleDelayed) {
 }
 
 TEST_P(TaskQueueTest, PostDelayedAfterDestruct) {
-  std::unique_ptr<TaskQueueFactory> factory = GetParam()(nullptr);
+  std::unique_ptr<TaskQueueFactory> factory = CreateDefaultTaskQueueFactory();
   Event run;
   Event deleted;
   auto queue = CreateTaskQueue(factory, "PostDelayedAfterDestruct");
@@ -171,7 +167,7 @@ TEST_P(TaskQueueTest, PostDelayedAfterDestruct) {
 }
 
 TEST_P(TaskQueueTest, PostDelayedHighPrecisionAfterDestruct) {
-  std::unique_ptr<TaskQueueFactory> factory = GetParam()(nullptr);
+  std::unique_ptr<TaskQueueFactory> factory = CreateDefaultTaskQueueFactory();
   Event run;
   Event deleted;
   auto queue =
@@ -188,7 +184,7 @@ TEST_P(TaskQueueTest, PostDelayedHighPrecisionAfterDestruct) {
 }
 
 TEST_P(TaskQueueTest, PostedUnexecutedClosureDestroyedOnTaskQueue) {
-  std::unique_ptr<TaskQueueFactory> factory = GetParam()(nullptr);
+  std::unique_ptr<TaskQueueFactory> factory = CreateDefaultTaskQueueFactory();
   auto queue =
       CreateTaskQueue(factory, "PostedUnexecutedClosureDestroyedOnTaskQueue");
   TaskQueueBase* queue_ptr = queue.get();
@@ -208,7 +204,7 @@ TEST_P(TaskQueueTest, PostedUnexecutedClosureDestroyedOnTaskQueue) {
 }
 
 TEST_P(TaskQueueTest, PostedClosureDestroyedOnTaskQueue) {
-  std::unique_ptr<TaskQueueFactory> factory = GetParam()(nullptr);
+  std::unique_ptr<TaskQueueFactory> factory = CreateDefaultTaskQueueFactory();
   auto queue = CreateTaskQueue(factory, "PostedClosureDestroyedOnTaskQueue");
   TaskQueueBase* queue_ptr = queue.get();
   Event finished;
@@ -225,7 +221,7 @@ TEST_P(TaskQueueTest, PostedClosureDestroyedOnTaskQueue) {
 }
 
 TEST_P(TaskQueueTest, PostedExecutedClosureDestroyedOnTaskQueue) {
-  std::unique_ptr<TaskQueueFactory> factory = GetParam()(nullptr);
+  std::unique_ptr<TaskQueueFactory> factory = CreateDefaultTaskQueueFactory();
   auto queue =
       CreateTaskQueue(factory, "PostedExecutedClosureDestroyedOnTaskQueue");
   TaskQueueBase* queue_ptr = queue.get();
@@ -239,7 +235,7 @@ TEST_P(TaskQueueTest, PostedExecutedClosureDestroyedOnTaskQueue) {
 }
 
 TEST_P(TaskQueueTest, PostAndReuse) {
-  std::unique_ptr<TaskQueueFactory> factory = GetParam()(nullptr);
+  std::unique_ptr<TaskQueueFactory> factory = CreateDefaultTaskQueueFactory();
   Event event;
   auto post_queue = CreateTaskQueue(factory, "PostQueue");
   auto reply_queue = CreateTaskQueue(factory, "ReplyQueue");
@@ -284,18 +280,20 @@ TEST_P(TaskQueueTest, PostALot) {
     explicit BlockingCounter(int initial_count) : count_(initial_count) {}
 
     void DecrementCount() {
-      if (count_.DecRef() == RefCountReleaseStatus::kDroppedLastRef) {
+      // fetch_sub returns the value *before* subtraction; when it was 1 the
+      // counter just reached zero (last reference dropped).
+      if (count_.fetch_sub(1, std::memory_order_acq_rel) == 1) {
         event_.Set();
       }
     }
     bool Wait(TimeDelta give_up_after) { return event_.Wait(give_up_after); }
 
    private:
-    webrtc_impl::RefCounter count_;
+    std::atomic<int> count_;
     Event event_;
   };
 
-  std::unique_ptr<TaskQueueFactory> factory = GetParam()(nullptr);
+  std::unique_ptr<TaskQueueFactory> factory = CreateDefaultTaskQueueFactory();
   static constexpr int kTaskCount = 0xffff;
   Event posting_done;
   BlockingCounter all_destroyed(kTaskCount);
@@ -339,7 +337,7 @@ TEST_P(TaskQueueTest, PostALot) {
 // unit test, run it under TSan or some other tool that is able to
 // directly detect data races.
 TEST_P(TaskQueueTest, PostTwoWithSharedUnprotectedState) {
-  std::unique_ptr<TaskQueueFactory> factory = GetParam()(nullptr);
+  std::unique_ptr<TaskQueueFactory> factory = CreateDefaultTaskQueueFactory();
   struct SharedState {
     // First task will set this value to 1 and second will assert it.
     int state = 0;
@@ -361,7 +359,7 @@ TEST_P(TaskQueueTest, PostTwoWithSharedUnprotectedState) {
   EXPECT_TRUE(done.Wait(TimeDelta::Seconds(1)));
 }
 
-#if !defined(WEBRTC_CHROMIUM_BUILD) && defined(__OS_WIN__)
+#if defined(__OS_WIN__)
 void CALLBACK ApcProc(ULONG_PTR data) {
   reinterpret_cast<Event*>(data)->Set();
 }
@@ -372,8 +370,7 @@ void CALLBACK ApcProc(ULONG_PTR data) {
 // implementations support this and use GetParam() instead of
 // CreateDefaultTaskQueueFactory().
 TEST(TaskQueueTest, QueueUserAPC) {
-  std::unique_ptr<TaskQueueFactory> factory =
-      CreateDefaultTaskQueueFactory(nullptr);
+  std::unique_ptr<TaskQueueFactory> factory = CreateDefaultTaskQueueFactory();
 
   auto queue = CreateTaskQueue(factory, "ApcCompat");
   Event done;
@@ -383,7 +380,7 @@ TEST(TaskQueueTest, QueueUserAPC) {
   });
   EXPECT_TRUE(done.Wait(TimeDelta::Seconds(1)));
 }
-#endif  // !defined(WEBRTC_CHROMIUM_BUILD) && defined(__OS_WIN__)
+#endif  // defined(__OS_WIN__)
 
 #ifdef BUILD_EXPERIMENTAL_TASK_QUEUE_COROUTINE_TESTS
 
@@ -445,7 +442,7 @@ TaskQueueCoTask ActuallySynchronous(absl::AnyInvocable<void() &&> done_cb) {
 }
 
 TEST_P(TaskQueueTest, Coroutine) {
-  std::unique_ptr<TaskQueueFactory> factory = GetParam()(nullptr);
+  std::unique_ptr<TaskQueueFactory> factory = CreateDefaultTaskQueueFactory();
   Event event;
   auto queue1 = CreateTaskQueue(factory, "CoroutineTQ1");
   auto queue2 = CreateTaskQueue(factory, "CoroutineTQ2");
@@ -478,7 +475,7 @@ TEST_P(TaskQueueTest, Coroutine) {
 // covers the synchronous aspect of that pattern whereas the `Coroutine` test
 // above covers the async part.
 TEST_P(TaskQueueTest, CoroutineSynchronous) {
-  std::unique_ptr<TaskQueueFactory> factory = GetParam()(nullptr);
+  std::unique_ptr<TaskQueueFactory> factory = CreateDefaultTaskQueueFactory();
   Event event;
   auto q = CreateTaskQueue(factory, "TQ");
   q->PostTask([&event] {
@@ -507,4 +504,4 @@ TEST_P(TaskQueueTest, CoroutineSynchronous) {
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(TaskQueueTest);
 
 }  // namespace
-}  // namespace aegix::base
+}  // namespace base

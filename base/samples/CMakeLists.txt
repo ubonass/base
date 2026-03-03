@@ -4,10 +4,10 @@ add_executable(logging_demo
 
 target_link_libraries(logging_demo
   PRIVATE
-    base
+    ${PROJECT_NAME}
 )
 
 target_compile_options(logging_demo PRIVATE /W4 /WX)
 
 # display the sample in a "samples" folder in IDEs that support it (e.g. Visual Studio)
-set_target_properties(logging_demo PROPERTIES FOLDER "samples")
+set_target_properties(logging_demo PROPERTIES FOLDER "${PROJECT_NAME}/samples")

@@ -15,7 +15,7 @@
 #if !defined(ABSL_HAVE_THREAD_LOCAL) && defined(__OS_POSIX__)
 #include <pthread.h>
 #endif
-namespace aegix::base {
+namespace base {
 namespace {
 
 #if defined(ABSL_HAVE_THREAD_LOCAL)
@@ -79,4 +79,4 @@ void ScopedYieldPolicy::YieldExecution() {
   }
 }
 
-}  // namespace aegix::base
+}  // namespace base

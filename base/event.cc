@@ -29,7 +29,7 @@
 #include "stacktrace.h"
 #endif
 
-namespace aegix::base {
+namespace base {
 
 #if defined(__OS_ANDROID__)
 void WarnThatTheCurrentThreadIsProbablyDeadlocked() {
@@ -207,4 +207,4 @@ bool Event::Wait(TimeDelta give_up_after, TimeDelta warn_after) {
 
 #endif
 
-}  // namespace aegix::base
+}  // namespace base

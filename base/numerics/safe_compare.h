@@ -8,7 +8,7 @@
 
 #include "type_traits.h"
 
-namespace aegix::base {
+namespace base {
 
 namespace safe_cmp_impl {
 
@@ -140,6 +140,6 @@ SAFECMP_MAKE_FUN(Le)
 SAFECMP_MAKE_FUN(Gt)
 SAFECMP_MAKE_FUN(Ge)
 #undef SAFECMP_MAKE_FUN
-}  // namespace aegix::base
+}  // namespace base
 
 #endif  // BASE_SAFE_COMPARE_H

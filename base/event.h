@@ -24,7 +24,7 @@
 #include "units/time_delta.h"
 #include "yield_policy.h"
 
-namespace aegix::base {
+namespace base {
 
 #if defined(__OS_ANDROID__)
 void WarnThatTheCurrentThreadIsProbablyDeadlocked();
@@ -97,6 +97,6 @@ class ScopedAllowBaseSyncPrimitivesForTesting {
   ~ScopedAllowBaseSyncPrimitivesForTesting() {}
 };
 
-}  // namespace aegix::base
+}  // namespace base
 
 #endif  // BASE_EVENT_H_

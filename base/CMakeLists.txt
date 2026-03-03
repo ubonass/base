@@ -1,4 +1,34 @@
-add_library(base STATIC
+cmake_minimum_required(VERSION 3.24)
+
+# ---------------------------------------------------------------------------
+# Standalone detection
+#
+# When base is consumed via add_subdirectory() the parent project already owns
+# the project() declaration, language settings, and dependency setup; we skip
+# those blocks here to avoid interfering with the parent configuration.
+#
+# When built standalone (cmake -S base -B <dir>) the block below initialises
+# everything base needs to compile on its own.
+# ---------------------------------------------------------------------------
+project(base VERSION 1.0.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+set_property(GLOBAL PROPERTY USE_FOLDERS ON)
+
+# gcd_helpers.m requires Objective-C compilation on Apple platforms.
+if(APPLE)
+  enable_language(OBJC)
+endif()
+
+# cmake/ lives alongside base/ in the repository tree.
+list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
+include(absl)
+include(fmt)
+
+add_library(${PROJECT_NAME} STATIC
   logging.cc
   checks.cc
   event.cc
@@ -15,50 +45,112 @@ add_library(base STATIC
 )
 
 if(WIN32)
-  target_sources(base PRIVATE
+  target_sources(${PROJECT_NAME} PRIVATE
     task_queue/task_queue_win.cc
   )
 endif()
 
 if(APPLE)
-  target_sources(base PRIVATE
+  target_sources(${PROJECT_NAME} PRIVATE
     gcd_helpers.m
     task_queue/task_queue_gcd.cc
   )
-  target_link_libraries(base PUBLIC "-framework Foundation")
+  target_link_libraries(${PROJECT_NAME} PUBLIC "-framework Foundation")
 endif()
 
 # Public headers are in this directory; consumers only need to include "base.h".
-target_include_directories(base PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+target_include_directories(${PROJECT_NAME} PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 
-target_link_libraries(base
+target_link_libraries(${PROJECT_NAME}
   PUBLIC
-    fmt::fmt      # logging.h: format_string / format (public API)
-    absl::strings # checks.h: string_view, StrCat, HasAbslStringify
-    absl::str_format # units/time_delta.cc: absl::StrFormat
+    fmt::fmt               # logging.h: format_string / format (public API)
+    absl::strings          # checks.h: string_view, StrCat, HasAbslStringify
+    absl::str_format       # units/time_delta.cc: absl::StrFormat
+    absl::base             # mutex.h: ABSL_MUST_USE_RESULT (absl/base/attributes.h)
+    absl::synchronization  # mutex.h: absl::Mutex
 )
 
 if(WIN32)
   # NOMINMAX: prevent windows.h from defining min/max macros, which would
   # conflict with std::numeric_limits and other standard library usage.
   # PUBLIC so the definition propagates to all consumers of base.h.
-  target_compile_definitions(base PUBLIC NOMINMAX WIN32_LEAN_AND_MEAN)
+  target_compile_definitions(${PROJECT_NAME} PUBLIC NOMINMAX WIN32_LEAN_AND_MEAN)
 endif()
 
 if(MSVC)
   # Suppress MSVC warnings that are noisy but benign for this codebase.
   # /wd4127: absl triggers "conditional expression is constant" when included
   # with "..." style. Declared INTERFACE so all consumers inherit it automatically.
-  target_compile_options(base
+  target_compile_options(${PROJECT_NAME}
     PRIVATE   /W4 /WX /wd4127 /wd4100
     INTERFACE /wd4127 /wd4100
   )
+
+  target_link_libraries(${PROJECT_NAME} PUBLIC winmm.lib)
+  
 else()
   # GCC / Clang: enable common warnings and treat as errors.
-  target_compile_options(base
+  target_compile_options(${PROJECT_NAME}
     PRIVATE -Wall -Wextra -Werror
   )
 endif()
 
 # display the base library in a "base" folder in IDEs that support it (e.g. Visual Studio)
-set_target_properties(base PROPERTIES FOLDER "base")
+set_target_properties(${PROJECT_NAME} PROPERTIES FOLDER "${PROJECT_NAME}")
+
+# ---------------------------------------------------------------------------
+# Samples: default ON when standalone, OFF when consumed as a subdirectory.
+# ---------------------------------------------------------------------------
+# if(PROJECT_IS_TOP_LEVEL)
+#   option(BASE_BUILD_SAMPLES "Build base sample programs" ON)
+# else()
+#   option(BASE_BUILD_SAMPLES "Build base sample programs" OFF)
+# endif()
+option(BASE_BUILD_SAMPLES "Build base sample programs" ON)
+if(BASE_BUILD_SAMPLES)
+  add_subdirectory(samples)
+endif()
+
+# ---------------------------------------------------------------------------
+# Tests: default ON when standalone, OFF when consumed as a subdirectory.
+# ---------------------------------------------------------------------------
+# if(PROJECT_IS_TOP_LEVEL)
+#   option(BASE_BUILD_TESTS "Build base tests" ON)
+# else()
+#   option(BASE_BUILD_TESTS "Build base tests" OFF)
+# endif()
+option(BASE_BUILD_TESTS "Build base tests" ON)
+if(BASE_BUILD_TESTS)
+  add_subdirectory(tests)
+endif()
+
+# Install rules: only install this project's targets and headers (do not install
+# third-party dependency targets). Use conditional checks so install works when
+# some components are not built.
+#
+# Third-party install rules are suppressed at source:
+#   absl : ABSL_ENABLE_INSTALL=OFF (cmake/absl.cmake)
+#   fmt  : FMT_INSTALL=OFF         (cmake/fmt.cmake)
+
+include(GNUInstallDirs)
+
+if(NOT CMAKE_INSTALL_PREFIX)
+  set(CMAKE_INSTALL_PREFIX "${CMAKE_BINARY_DIR}/install" CACHE PATH "Installation Prefix" FORCE)
+endif()
+
+# Install the static library.
+install(TARGETS ${PROJECT_NAME}
+  ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+  LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+  RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+  OPTIONAL
+)
+
+# Install public headers, excluding internal subdirectories.
+install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/"
+  DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}"
+  FILES_MATCHING PATTERN "*.h"
+  PATTERN "cmake"   EXCLUDE
+  PATTERN "samples" EXCLUDE
+  PATTERN "tests"   EXCLUDE
+)

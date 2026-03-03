@@ -1,13 +1,15 @@
 
+#include "event.h"
+
 #include <gtest/gtest.h>
 
-#include "base/checks.h"
-#include "base/event.h"
-#include "base/platform_thread.h"
-#include "base/time_utils.h"
-#include "base/units/time_delta.h"
+#include "checks.h"
+#include "platform_thread.h"
+#include "time_utils.h"
+#include "units/time_delta.h"
 
-namespace aegix::base {
+
+namespace base {
 
 TEST(EventTest, InitiallySignaled) {
   Event event(false, true);
@@ -103,4 +105,4 @@ TEST(EventTest, DISABLED_PerformanceMultiThread) {
 // }
 // #endif  // DCHECK_IS_ON && GTEST_HAS_DEATH_TEST && !defined(WEBANDROID)
 
-}  // namespace aegix::base
+}  // namespace base

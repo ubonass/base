@@ -9,7 +9,7 @@
  */
 #ifndef BASE_SYNCHRONIZATION_YIELD_POLICY_H_
 #define BASE_SYNCHRONIZATION_YIELD_POLICY_H_
-namespace aegix::base {
+namespace base {
 
 class YieldInterface {
  public:
@@ -33,5 +33,5 @@ class ScopedYieldPolicy final {
   YieldInterface* const previous_;
 };
 
-}  // namespace aegix::base
+}  // namespace base
 #endif  // BASE_SYNCHRONIZATION_YIELD_POLICY_H_

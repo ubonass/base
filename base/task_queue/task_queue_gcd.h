@@ -15,10 +15,10 @@
 
 #include "task_queue/task_queue_factory.h"
 
-namespace aegix::base {
+namespace base {
 
 std::unique_ptr<TaskQueueFactory> CreateTaskQueueGcdFactory();
 
-}  // namespace aegix::base
+}  // namespace base
 
 #endif  // BASE_TASK_QUEUE_GCD_H_

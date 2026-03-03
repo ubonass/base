@@ -12,7 +12,7 @@
 #include "task_queue_stdlib.h"
 #endif
 
-namespace aegix::base {
+namespace base {
 
 std::unique_ptr<TaskQueueFactory> CreateDefaultTaskQueueFactory() {
 #if defined(__OS_MACOS__) || defined(__OS_IOS__)
@@ -24,4 +24,4 @@ std::unique_ptr<TaskQueueFactory> CreateDefaultTaskQueueFactory() {
 #endif
 }
 
-}  // namespace aegix::base
+}  // namespace base

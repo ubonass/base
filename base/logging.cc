@@ -2,7 +2,7 @@
 
 #include <atomic>
 
-namespace aegix::base {
+namespace base {
 
 namespace {
 std::atomic<LogCallback> g_log_callback{nullptr};
@@ -23,4 +23,4 @@ void LogMessage(LogLevel level, const char* message) {
 
 }  // namespace internal
 
-}  // namespace aegix::base
+}  // namespace base

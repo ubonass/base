@@ -49,6 +49,6 @@ if(NOT detours_POPULATED)
     CXX_STANDARD          17
     CXX_STANDARD_REQUIRED ON
     CXX_EXTENSIONS        OFF
-    FOLDER                "third_party/detours"
+    FOLDER                "${PROJECT_NAME}/third_party/detours"
   )
 endif()

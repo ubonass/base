@@ -48,14 +48,14 @@ void AppendFormat(std::string* s, const char* fmt, ...) {
 }
 }  // namespace
 
-namespace aegix::base {
+namespace base {
 namespace checks_impl {
 
 void WriteFatalLog(absl::string_view output, bool error_abort) {
   // fflush(stdout);
   // fwrite(output.data(), output.size(), 1, stderr);
   // fflush(stderr);
-  ::aegix::base::logError("{}", std::string(output.data(), output.size()));
+  ::base::logError("{}", std::string(output.data(), output.size()));
 
   if (error_abort) {
     DebugBreak();
@@ -194,4 +194,4 @@ void UnreachableCodeReached() {
 #endif  // !DCHECK_IS_ON
 
 }  // namespace checks_impl
-}  // namespace aegix::base
+}  // namespace base

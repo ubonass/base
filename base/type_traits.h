@@ -6,7 +6,7 @@
 #include <type_traits>
 #include <utility>
 
-namespace aegix::base {
+namespace base {
 
 // Determines if the given class has zero-argument .data() and .size() methods
 // whose return values are convertible to T* and size_t, respectively.
@@ -126,6 +126,6 @@ static_assert(!IsIntlike<float>::value, "");
 static_assert(!IsIntlike<S>::value, "");
 
 }  // namespace test_enum_intlike
-}  // namespace aegix::base
+}  // namespace base
 
 #endif  // BASE_TYPE_TRAITS_H_

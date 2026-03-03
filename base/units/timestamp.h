@@ -19,7 +19,7 @@
 #include "time_delta.h"
 #include "unit_base.h"  // IWYU pragma: export
 
-namespace aegix::base {
+namespace base {
 // Timestamp represents the time that has passed since some unspecified epoch.
 // The epoch is assumed to be before any represented timestamps, this means that
 // negative values are not valid. The most notable feature is that the
@@ -132,6 +132,6 @@ void AbslStringify(Sink& sink, Timestamp value) {
   sink.Append(ToString(value));
 }
 
-}  // namespace aegix::base
+}  // namespace base
 
 #endif  // API_UNITS_TIMESTAMP_H_

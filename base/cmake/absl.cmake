@@ -37,6 +37,6 @@ if(IS_DIRECTORY "${abseil-cpp_SOURCE_DIR}")
 
   _absl_collect_targets(_absl_targets "${abseil-cpp_SOURCE_DIR}")
   foreach(_t IN LISTS _absl_targets)
-    set_target_properties("${_t}" PROPERTIES FOLDER "third_party/absl")
+    set_target_properties("${_t}" PROPERTIES FOLDER "${PROJECT_NAME}/third_party/absl")
   endforeach()
 endif()

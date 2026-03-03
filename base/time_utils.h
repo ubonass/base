@@ -15,7 +15,7 @@
 
 #include "units/timestamp.h"
 
-namespace aegix::base {
+namespace base {
 
 static const int64_t kNumMillisecsPerSec = INT64_C(1000);
 static const int64_t kNumMicrosecsPerSec = INT64_C(1000000);
@@ -36,5 +36,5 @@ int64_t CurrentTimeMillis();
 
 Timestamp CurrentTimestamp();
 
-}  // namespace aegix::base
+}  // namespace base
 #endif  // BASE_TIME_UTILS_H_

@@ -17,7 +17,7 @@
 #include <sched.h>
 #include <time.h>
 #endif
-namespace aegix::base {
+namespace base {
 
 void YieldCurrentThread() {
   // TODO(bugs.webrtc.org/11634): use dedicated OS functionality instead of
@@ -32,4 +32,4 @@ void YieldCurrentThread() {
   nanosleep(&ts_null, nullptr);
 #endif
 }
-}  // namespace aegix::base
+}  // namespace base

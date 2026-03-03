@@ -1,4 +1,4 @@
-/*
+﻿/*
  *  Copyright 2016 The WebRTC Project Authors. All rights reserved.
  *
  *  Use of this source code is governed by a BSD-style license
@@ -19,7 +19,7 @@
 #include <winsock2.h>
 #include <windows.h>
 #include <sal.h>       // Must come after windows headers.
-#include <mmsystem.h>  // Must come after windows headers.
+#include <mmsystem.h>  // Must come after windows headers.， link winmm.lib
 // clang-format on
 #include <string.h>
 
@@ -42,7 +42,7 @@
 #include "units/time_delta.h"
 #include "units/timestamp.h"
 
-namespace aegix::base {
+namespace base {
 namespace {
 #define WM_QUEUE_DELAYED_TASK WM_USER + 2
 
@@ -71,12 +71,16 @@ ThreadPriority TaskQueuePriorityToThreadPriority(
 }
 
 Timestamp CurrentTime() {
+#if 0
   static const UINT kPeriod = 1;
   bool high_res = (timeBeginPeriod(kPeriod) == TIMERR_NOERROR);
   Timestamp ret = CurrentTimestamp();
   if (high_res)
     timeEndPeriod(kPeriod);
   return ret;
+#else
+  return CurrentTimestamp();
+#endif
 }
 
 class DelayedTaskInfo {
@@ -414,4 +418,4 @@ std::unique_ptr<TaskQueueFactory> CreateTaskQueueWinFactory() {
   return std::make_unique<TaskQueueWinFactory>();
 }
 
-}  // namespace aegix::base
+}  // namespace base

@@ -15,7 +15,7 @@
 #include "absl/strings/string_view.h"
 #include "task_queue/task_queue_base.h"
 
-namespace aegix::base {
+namespace base {
 
 // The implementation of this interface must be thread-safe.
 class TaskQueueFactory {
@@ -50,6 +50,6 @@ class TaskQueueFactory {
 
 std::unique_ptr<TaskQueueFactory> CreateDefaultTaskQueueFactory();
 
-}  // namespace aegix::base
+}  // namespace base
 
 #endif  // BASE_TASK_QUEUE_TASK_QUEUE_FACTORY_H_

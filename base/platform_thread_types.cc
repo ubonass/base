@@ -29,7 +29,7 @@ typedef HRESULT(WINAPI* _SetThreadDescription)(HANDLE hThread,
 #include <string.h>
 #include <zircon/syscalls.h>
 #endif
-namespace aegix::base {
+namespace base {
 
 PlatformThreadId CurrentThreadId() {
 #if defined(__OS_WIN__)
@@ -120,4 +120,4 @@ void SetCurrentThreadName(const char* name) {
   ABSL_DCHECK_EQ(status, ZX_OK);
 #endif
 }
-}  // namespace aegix::base
+}  // namespace base

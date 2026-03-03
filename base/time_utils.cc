@@ -11,7 +11,7 @@
 
 #include <chrono>
 
-namespace aegix::base {
+namespace base {
 
 int64_t CurrentTimeNanos() {
   auto now = std::chrono::steady_clock::now();
@@ -32,4 +32,4 @@ Timestamp CurrentTimestamp() {
   return Timestamp::Micros(CurrentTimeMicros());
 }
 
-}  // namespace aegix::base
+}  // namespace base

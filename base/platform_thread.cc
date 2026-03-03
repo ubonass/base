@@ -25,7 +25,7 @@
 
 #include "checks.h"
 
-namespace aegix::base {
+namespace base {
 namespace {
 
 #if defined(__OS_WIN__)
@@ -220,4 +220,4 @@ PlatformThread PlatformThread::SpawnThread(
   return PlatformThread(handle, joinable);
 }
 
-}  // namespace aegix::base
+}  // namespace base

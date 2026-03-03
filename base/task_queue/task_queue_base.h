@@ -16,7 +16,7 @@
 #include "absl/functional/any_invocable.h"
 #include "time_utils.h"
 
-namespace aegix::base {
+namespace base {
 
 class Location {
  public:
@@ -200,6 +200,6 @@ struct TaskQueueDeleter {
   void operator()(TaskQueueBase* task_queue) const { task_queue->Delete(); }
 };
 
-}  // namespace aegix::base
+}  // namespace base
 
 #endif  // BASE_TASK_QUEUE_TASK_QUEUE_BASE_H_

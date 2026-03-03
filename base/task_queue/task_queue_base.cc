@@ -15,7 +15,7 @@
 
 #if defined(ABSL_HAVE_THREAD_LOCAL)
 
-namespace aegix::base {
+namespace base {
 namespace {
 
 ABSL_CONST_INIT thread_local TaskQueueBase* current = nullptr;
@@ -35,13 +35,13 @@ TaskQueueBase::CurrentTaskQueueSetter::CurrentTaskQueueSetter(
 TaskQueueBase::CurrentTaskQueueSetter::~CurrentTaskQueueSetter() {
   current = previous_;
 }
-}  // namespace aegix::base
+}  // namespace base
 
 #elif defined(__OS_POSIX__)
 
 #include <pthread.h>
 
-namespace aegix::base {
+namespace base {
 namespace {
 
 ABSL_CONST_INIT pthread_key_t g_queue_ptr_tls = 0;
@@ -72,7 +72,7 @@ TaskQueueBase::CurrentTaskQueueSetter::~CurrentTaskQueueSetter() {
   pthread_setspecific(GetQueuePtrTls(), previous_);
 }
 
-}  // namespace aegix::base
+}  // namespace base
 
 #else
 #error Unsupported platform

@@ -10,11 +10,13 @@
 #ifndef TASK_QUEUE_TASK_QUEUE_TEST_H_
 #define TASK_QUEUE_TASK_QUEUE_TEST_H_
 
+#include <gtest/gtest.h>
+
 #include <functional>
 #include <memory>
 
-#include "base/task_queue/task_queue_factory.h"
-#include <gtest/gtest.h>
+#include "task_queue/task_queue_factory.h"
+
 
 #if defined(__cpp_impl_coroutine) && (__cpp_impl_coroutine >= 201902L) && \
     defined(__cpp_lib_coroutine) && (__cpp_lib_coroutine >= 201902L)
@@ -25,7 +27,7 @@
 #define BUILD_EXPERIMENTAL_TASK_QUEUE_COROUTINE_TESTS 1
 #endif  // __cpp_impl_coroutine
 
-namespace aegix::base {
+namespace base {
 
 // Suite of tests to verify TaskQueue implementation with.
 // Example usage:
@@ -44,6 +46,6 @@ class TaskQueueTest : public ::testing::TestWithParam<
                           std::function<std::unique_ptr<TaskQueueFactory>()>> {
 };
 
-}  // namespace aegix::base
+}  // namespace base
 
 #endif  // TASK_QUEUE_TASK_QUEUE_TEST_H_

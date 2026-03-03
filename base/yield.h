@@ -9,10 +9,10 @@
  */
 #ifndef BASE_SYNCHRONIZATION_YIELD_H_
 #define BASE_SYNCHRONIZATION_YIELD_H_
-namespace aegix::base {
+namespace base {
 
 // Request rescheduling of threads.
 void YieldCurrentThread();
 
-}  // namespace aegix::base
+}  // namespace base
 #endif  // BASE_SYNCHRONIZATION_YIELD_H_

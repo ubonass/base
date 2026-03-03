@@ -6,7 +6,7 @@
 #include "absl/base/attributes.h"
 #include "absl/synchronization/mutex.h"
 
-namespace aegix::base {
+namespace base {
 
 class MutexImpl final {
  public:
@@ -60,6 +60,6 @@ class MutexLock final {
   Mutex* mutex_;
 };
 
-}  // namespace aegix::base
+}  // namespace base
 
 #endif  // BASE_SYNCHRONIZATION_MUTEX_H_
