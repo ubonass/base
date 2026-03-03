@@ -392,7 +392,7 @@ void UnreachableCodeReached();
 // values of the same types as `a` and `b` can't be compared with the given
 // operation, and that would evaluate `a` and `b` if evaluated.
 #define EAT_STREAM_PARAMETERS_OP(op, val1, val2)          \
-  ::base::Safe##name((val1), (val2))                      \
+  ::base::Safe##op((val1), (val2))                      \
       ? static_cast<void>(0)                              \
       : ::base::checks_impl::FatalLogCall<true>(          \
             ::base::LogLevel::kError, __FILE__, __LINE__, \
@@ -464,7 +464,7 @@ void UnreachableCodeReached();
 
 #define FATAL()                                                                \
   ::base::checks_impl::FatalLogCall<false>(::base::LogLevel::kError, __FILE__, \
-                                           __LINE__, "FATAL()") &              \
+                                           __LINE__, "FATAL()", true) &        \
       ::base::checks_impl::LogStreamer<>()
 
 // Performs the integer division a/b and returns the result. CHECKs that the
@@ -488,21 +488,20 @@ inline T CheckedDivExact(T a, T b) {
 // lets the return statement be an expression, so the << chain is parsed as
 // part of that expression before the semicolon.  This avoids the dangling-else
 // problem that a bare `if` would introduce.
-#define R_ECHECK(condition, returnValue)                                  \
-  for (bool _check_cond_ = static_cast<bool>(condition); !_check_cond_;)  \
-    return ::base::checks_impl::CheckOrReturnHelper<                        \
-              std::decay_t<decltype(returnValue)>>(                        \
-              (returnValue), ::base::LogLevel::kError, __FILE__, __LINE__, \
-              #condition) &                                                \
+#define R_CHECK_IMPL(level, condition, returnValue, ...)                       \
+  for (bool _check_cond_ = static_cast<bool>(condition); !_check_cond_;)       \
+    return ::base::checks_impl::CheckOrReturnHelper<                             \
+              std::decay_t<decltype(returnValue)>>((returnValue), (level),      \
+                                                    __FILE__, __LINE__,          \
+                                                    #condition, ##__VA_ARGS__) & \
           ::base::checks_impl::LogStreamer<>()
 
-#define R_WCHECK(condition, returnValue)                                    \
-  for (bool _check_cond_ = static_cast<bool>(condition); !_check_cond_;)    \
-    return ::base::checks_impl::CheckOrReturnHelper<                          \
-              std::decay_t<decltype(returnValue)>>(                          \
-              (returnValue), ::base::LogLevel::kWarning, __FILE__, __LINE__, \
-              #condition) &                                                  \
-          ::base::checks_impl::LogStreamer<>()
+#define R_ECHECK(condition, returnValue, ...) \
+  R_CHECK_IMPL(::base::LogLevel::kError, condition, returnValue, ##__VA_ARGS__)
+
+#define R_WCHECK(condition, returnValue, ...)                      \
+  R_CHECK_IMPL(::base::LogLevel::kWarning, condition, returnValue, \
+               ##__VA_ARGS__)
 
 }  // namespace base
 

@@ -1,11 +1,13 @@
 ﻿
+#include <iostream>
+
+#include "checks.h"
+#include "logging.h"
+
+
 #if defined(__OS_WIN__)
 #include <windows.h>
 #endif
-
-#include <iostream>
-
-#include "logging.h"
 
 namespace {
 
@@ -25,12 +27,18 @@ const char* ToString(base::LogLevel level) {
   return "?????";
 }
 
-void ConsoleLogger(base::LogLevel level, const char* message) {
+void ConsoleLogger(base::LogLevel level, const char* message, bool flush) {
   std::cout << "[" << ToString(level) << "] " << message << '\n';
+  // if (flush) {
+  //   std::cout.flush();
+  // }
 }
 
-void StderrLogger(base::LogLevel level, const char* message) {
+void StderrLogger(base::LogLevel level, const char* message, bool flush) {
   std::fprintf(stderr, "[%s](stderr) %s\n", ToString(level), message);
+  // if (flush) {
+  //   fflush(stderr);
+  // }
 }
 
 }  // namespace
@@ -63,7 +71,7 @@ int main() {
   std::cout << "\n=== Demo 3: fmt format specifiers ===\n";
 #if defined(__OS_WIN__)
   base::logDebug("pid={:5}  tid={:5}", GetCurrentProcessId(),
-                        GetCurrentThreadId());
+                 GetCurrentThreadId());
 #endif
   base::logInfo("pi = {:.4f}", 3.14159265);
   base::logInfo("hex = {:08x}  oct = {:o}", 255, 255);
@@ -84,6 +92,8 @@ int main() {
   base::SetLogCallback(nullptr);
   base::logError("This message is silenced - you will NOT see it");
   std::cout << "(no log line above - callback is null)\n";
+
+  DCHECK(false) << "Check Error If Debug mode....";  // This will not print anything in release mode, but will print an error message in debug mode.
 
   // ------------------------------------------------------------------
   // Restore and wrap up

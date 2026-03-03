@@ -18,15 +18,16 @@ enum class LogLevel {
 
 // Callback type invoked by hook_core when an error is logged.
 // The message is already fully formatted; the callback just needs to output it.
-using LogCallback = void (*)(LogLevel level, const char* message);
+using LogCallback = void (*)(LogLevel level, const char* message, bool flush);
 
 // Register (or replace) the log handler used by hook_core.
 // Pass nullptr to silence all log output (the default).
 void SetLogCallback(LogCallback callback);
 
 namespace internal {
+const char* FilenameFromPath(const char* file);
 // Dispatch a pre-formatted error message to the registered callback.
-void LogMessage(LogLevel level, const char* message);
+void LogMessage(LogLevel level, const char* message, bool flush = false);
 }  // namespace internal
 
 // Core: format and dispatch a message at the specified level.

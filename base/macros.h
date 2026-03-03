@@ -1,5 +1,5 @@
-#ifndef AEGIS_CORE_MACROS_H
-#define AEGIS_CORE_MACROS_H
+#ifndef BASE_CORE_MACROS_H
+#define BASE_CORE_MACROS_H
 
 // Default calling convention used by DECL_WRAPPER / IMPL_WRAPPER / DEF_WRAPPER
 // / DEF_STUB.  On x64 all calling conventions collapse to the Microsoft x64
@@ -58,4 +58,4 @@
 
 #include "platform.h"
 
-#endif
+#endif  // BASE_CORE_MACROS_H
