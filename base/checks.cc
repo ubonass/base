@@ -1,7 +1,6 @@
 #include "checks.h"
 
 #include <stdlib.h>
-#include <windows.h>
 
 #include <cstdarg>
 #include <cstdio>
@@ -58,7 +57,9 @@ void WriteFatalLog(absl::string_view output, bool error_abort) {
   ::base::logError("{}", std::string(output.data(), output.size()));
 
   if (error_abort) {
+#if defined(__OS_WIN__)
     DebugBreak();
+#endif
     abort();
   }
 }

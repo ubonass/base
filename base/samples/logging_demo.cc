@@ -1,4 +1,7 @@
-﻿#include <windows.h>
+﻿
+#if defined(__OS_WIN__)
+#include <windows.h>
+#endif
 
 #include <iostream>
 
@@ -58,9 +61,10 @@ int main() {
   // Demo 3: fmt format specifiers
   // ------------------------------------------------------------------
   std::cout << "\n=== Demo 3: fmt format specifiers ===\n";
-
+#if defined(__OS_WIN__)
   base::logDebug("pid={:5}  tid={:5}", GetCurrentProcessId(),
                         GetCurrentThreadId());
+#endif
   base::logInfo("pi = {:.4f}", 3.14159265);
   base::logInfo("hex = {:08x}  oct = {:o}", 255, 255);
 

@@ -161,8 +161,8 @@ void TaskQueueStdlib::Delete() {
 }
 
 void TaskQueueStdlib::PostTaskImpl(absl::AnyInvocable<void() &&> task,
-                                   const PostTaskTraits& traits,
-                                   const Location& location) {
+                                   const PostTaskTraits& /*traits*/,
+                                   const Location& /*location*/) {
   {
     MutexLock lock(&pending_lock_);
     pending_queue_.push(
@@ -172,11 +172,12 @@ void TaskQueueStdlib::PostTaskImpl(absl::AnyInvocable<void() &&> task,
   NotifyWake();
 }
 
-void TaskQueueStdlib::PostDelayedTaskImpl(absl::AnyInvocable<void() &&> task,
-                                          TimeDelta delay,
-                                          std::optional<Timestamp> start_time,
-                                          const PostDelayedTaskTraits& traits,
-                                          const Location& location) {
+void TaskQueueStdlib::PostDelayedTaskImpl(
+    absl::AnyInvocable<void() &&> task,
+    TimeDelta delay,
+    std::optional<Timestamp> start_time,
+    const PostDelayedTaskTraits& /*traits*/,
+    const Location& /*location*/) {
   auto now = CurrentTimestamp();
   if (start_time && now > *start_time) {
     delay -= (now - *start_time);

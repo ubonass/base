@@ -91,7 +91,7 @@ if(MSVC)
 else()
   # GCC / Clang: enable common warnings and treat as errors.
   target_compile_options(${PROJECT_NAME}
-    PRIVATE -Wall -Wextra -Werror
+    PRIVATE -Wall -Wextra -Werror -Wno-unused-parameter
   )
 endif()
 
