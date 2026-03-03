@@ -3,6 +3,7 @@ include(FetchContent)
 FetchContent_Declare(
   googletest
   URL      https://github.com/google/googletest/archive/refs/heads/main.zip
+  FIND_PACKAGE_ARGS NAMES GTest 
   EXCLUDE_FROM_ALL
 )
 

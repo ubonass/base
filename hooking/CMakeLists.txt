@@ -46,3 +46,30 @@ target_compile_options(${PROJECT_NAME} PRIVATE /W4 /WX)
 
 # display the base library in a "base" folder in IDEs that support it (e.g. Visual Studio)
 set_target_properties(${PROJECT_NAME} PROPERTIES FOLDER "${PROJECT_NAME}")
+
+
+# ---------------------------------------------------------------------------
+# Samples: default ON when standalone, OFF when consumed as a subdirectory.
+# ---------------------------------------------------------------------------
+# if(PROJECT_IS_TOP_LEVEL)
+#   option(HOOKING_BUILD_SAMPLES "Build hooking sample programs" ON)
+# else()
+#   option(HOOKING_BUILD_SAMPLES "Build hooking sample programs" OFF)
+# endif()
+option(HOOKING_BUILD_SAMPLES "Build hooking sample programs" ON)
+if(HOOKING_BUILD_SAMPLES)
+  add_subdirectory(samples)
+endif()
+
+# ---------------------------------------------------------------------------
+# Tests: default ON when standalone, OFF when consumed as a subdirectory.
+# ---------------------------------------------------------------------------
+# if(PROJECT_IS_TOP_LEVEL)
+#   option(HOOKING_BUILD_TESTS "Build hooking tests" ON)
+# else()
+#   option(HOOKING_BUILD_TESTS "Build hooking tests" OFF)
+# endif()
+option(HOOKING_BUILD_TESTS "Build hooking tests" ON)
+if(HOOKING_BUILD_TESTS)
+  add_subdirectory(tests)
+endif()
