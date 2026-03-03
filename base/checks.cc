@@ -8,7 +8,6 @@
 #include <string>
 
 #include "absl/strings/string_view.h"
-#include "logging.h"
 
 #if defined(__OS_ANDROID__)
 #include <android/log.h>  // NOLINT
@@ -50,11 +49,14 @@ void AppendFormat(std::string* s, const char* fmt, ...) {
 namespace base {
 namespace checks_impl {
 
-void WriteFatalLog(absl::string_view output, bool error_abort) {
+void WriteMessageLog(LogLevel level,
+                     absl::string_view output,
+                     bool error_abort) {
   // fflush(stdout);
   // fwrite(output.data(), output.size(), 1, stderr);
   // fflush(stderr);
-  ::base::logError("{}", std::string(output.data(), output.size()));
+  ::base::internal::LogMessage(
+      level, std::string(output.data(), output.size()).c_str());
 
   if (error_abort) {
 #if defined(__OS_WIN__)
@@ -64,11 +66,12 @@ void WriteFatalLog(absl::string_view output, bool error_abort) {
   }
 }
 
-void WriteFatalLog(const char* /* file */,
-                   int /* line */,
-                   absl::string_view output,
-                   bool error_abort) {
-  WriteFatalLog(output, error_abort);
+void WriteMessageLog(LogLevel level,
+                     const char* /* file */,
+                     int /* line */,
+                     absl::string_view output,
+                     bool error_abort) {
+  WriteMessageLog(level, output, error_abort);
 }
 
 // Reads one argument from args, appends it to s and advances fmt.
@@ -124,12 +127,13 @@ bool ParseArg(va_list* args, const CheckArgType** fmt, std::string* s) {
   return true;
 }
 
-void FatalLog(const char* file,
-              int line,
-              const char* message,
-              bool error_abort,
-              const CheckArgType* fmt,
-              ...) {
+void WriteMessageLogV(LogLevel level,
+                      const char* file,
+                      int line,
+                      const char* message,
+                      bool error_abort,
+                      const CheckArgType* fmt,
+                      ...) {
   va_list args;
   va_start(args, fmt);
 
@@ -161,7 +165,7 @@ void FatalLog(const char* file,
 
   va_end(args);
 
-  WriteFatalLog(file, line, s, error_abort);
+  WriteMessageLog(level, file, line, s, error_abort);
 }
 
 #if DCHECK_IS_ON
@@ -175,7 +179,7 @@ void UnreachableCodeReached(const char* file, int line) {
                "# last system error: %u\n"
                "# ",
                file, line, LAST_SYSTEM_ERROR);
-  WriteFatalLog(file, line, s);
+  WriteMessageLog(LogLevel::kError, file, line, s);
 }
 
 #else  // !DCHECK_IS_ON
@@ -189,7 +193,7 @@ void UnreachableCodeReached() {
                "# last system error: %u\n"
                "# ",
                LAST_SYSTEM_ERROR);
-  WriteFatalLog(s);
+  WriteMessageLog(LogLevel::kError, s);
 }
 
 #endif  // !DCHECK_IS_ON

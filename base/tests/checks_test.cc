@@ -6,7 +6,6 @@
 
 #include "logging.h"
 
-
 // =============================================================================
 // Log capture
 // Installs a callback so WriteFatalLog output can be inspected in-process.
@@ -33,13 +32,12 @@ class ChecksFixture : public ::testing::Test {
 // Verifies the checks ↔ logging integration without killing the process.
 // =============================================================================
 TEST_F(ChecksFixture, WriteFatalLogCapturesMessage) {
-  base::checks_impl::WriteFatalLog("expected content", false);
+  base::checks_impl::WriteMessageLog(base::LogLevel::kError, "expected content", false);
   EXPECT_NE(g_last_log.find("expected content"), std::string::npos);
 }
 
 TEST_F(ChecksFixture, WriteFatalLogWithFileAndLineIncludesDetail) {
-  base::checks_impl::WriteFatalLog("src/foo.cc", 99, "detail msg",
-                                          false);
+  base::checks_impl::WriteMessageLog(base::LogLevel::kError, "src/foo.cc", 99, "detail msg", false);
   EXPECT_NE(g_last_log.find("detail msg"), std::string::npos);
 }
 
@@ -155,43 +153,43 @@ TEST(DCheck, FalseConditionIsNoOpInRelease) {
 #endif  // DCHECK_IS_ON
 
 // =============================================================================
-// CHECK_OR_RETURN
+// R_ECHECK
 // Non-fatal: returns the supplied value when the condition is false;
 // falls through normally when it is true.
 // =============================================================================
 namespace {
 
 int IntReturn(bool cond) {
-  CHECK_OR_RETURN(cond, -1);
+  R_ECHECK(cond, -1);
   return 0;
 }
 
 std::string StringReturn(bool cond) {
-  CHECK_OR_RETURN(cond, std::string("fail"));
+  R_ECHECK(cond, std::string("fail"));
   return "ok";
 }
 
 // Multiple sequential guards: first false condition wins.
 int MultiGuard(bool a, bool b) {
-  CHECK_OR_RETURN(a, 1);
-  CHECK_OR_RETURN(b, 2);
+  R_ECHECK(a, 1);
+  R_ECHECK(b, 2);
   return 0;
 }
 
 // Void function: use the RET_VOID sentinel.
 void VoidGuard(bool cond, bool& body_ran) {
-  CHECK_OR_RETURN(cond, RET_VOID);
+  R_ECHECK(cond, RET_VOID);
   body_ran = true;
 }
 
 // << streaming variants — verify the syntax compiles and still returns.
 int IntReturnWithMessage(bool cond) {
-  CHECK_OR_RETURN(cond, -1) << "cond was false, value=" << 42;
+  R_ECHECK(cond, -1) << "cond was false, value=" << 42;
   return 0;
 }
 
 void VoidGuardWithMessage(bool cond, bool& body_ran) {
-  CHECK_OR_RETURN(cond, RET_VOID) << "guard failed";
+  R_ECHECK(cond, RET_VOID) << "guard failed";
   body_ran = true;
 }
 
@@ -238,7 +236,7 @@ TEST(CheckOrReturn, VoidBodyExecutesWhenTrue) {
 TEST(CheckOrReturn, ConditionIsAlwaysEvaluated) {
   int calls = 0;
   auto fn = [&]() -> int {
-    CHECK_OR_RETURN(++calls > 100, -1);  // calls becomes 1, condition false
+    R_ECHECK(++calls > 100, -1);  // calls becomes 1, condition false
     return 0;
   };
   EXPECT_EQ(fn(), -1);

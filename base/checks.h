@@ -21,6 +21,7 @@
 #include "absl/strings/has_absl_stringify.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
+#include "logging.h"
 #include "macros.h"
 #include "numerics/safe_compare.h"
 
@@ -51,19 +52,23 @@ enum class CheckArgType : int8_t {
 
 // These two functions are public so they can be overridden from
 // webrtc_overrides in chromium.
-void WriteFatalLog(const char* file,
-                   int line,
-                   absl::string_view output,
-                   bool error_abort = false);
+void WriteMessageLog(LogLevel level,
+                     const char* file,
+                     int line,
+                     absl::string_view output,
+                     bool error_abort = false);
 
-void WriteFatalLog(absl::string_view output, bool error_abort = false);
+void WriteMessageLog(LogLevel level,
+                     absl::string_view output,
+                     bool error_abort = false);
 
-void FatalLog(const char* file,
-              int line,
-              const char* message,
-              bool error_abort,
-              const CheckArgType* fmt,
-              ...);
+void WriteMessageLogV(LogLevel level,
+                      const char* file,
+                      int line,
+                      const char* message,
+                      bool error_abort,
+                      const CheckArgType* fmt,
+                      ...);
 
 // Wrapper for log arguments. Only ever make values of this type with the
 // MakeVal() functions.
@@ -181,24 +186,28 @@ class LogStreamer<> final {
   }
 
   template <typename... Us>
-  FORCE_INLINE static void Call(const char* file,
+  FORCE_INLINE static void Call(LogLevel level,
+                                const char* file,
                                 const int line,
                                 const char* message,
                                 bool error_abort,
                                 const Us&... args) {
     static constexpr CheckArgType t[] = {Us::Type()..., CheckArgType::kEnd};
-    FatalLog(file, line, message, error_abort, t, args.GetVal()...);
+    WriteMessageLogV(level, file, line, message, error_abort, t,
+                     args.GetVal()...);
   }
 
   template <typename... Us>
-  FORCE_INLINE static void CallCheckOp(const char* file,
+  FORCE_INLINE static void CallCheckOp(LogLevel level,
+                                       const char* file,
                                        const int line,
                                        const char* message,
                                        bool error_abort,
                                        const Us&... args) {
     static constexpr CheckArgType t[] = {CheckArgType::kCheckOp, Us::Type()...,
                                          CheckArgType::kEnd};
-    FatalLog(file, line, message, error_abort, t, args.GetVal()...);
+    WriteMessageLogV(level, file, line, message, error_abort, t,
+                     args.GetVal()...);
   }
 };
 
@@ -227,21 +236,23 @@ class LogStreamer<T, Ts...> final {
   }
 
   template <typename... Us>
-  FORCE_INLINE void Call(const char* file,
+  FORCE_INLINE void Call(LogLevel level,
+                         const char* file,
                          const int line,
                          const char* message,
                          bool error_abort,
                          const Us&... args) const {
-    prior_->Call(file, line, message, error_abort, arg_, args...);
+    prior_->Call(level, file, line, message, error_abort, arg_, args...);
   }
 
   template <typename... Us>
-  FORCE_INLINE void CallCheckOp(const char* file,
+  FORCE_INLINE void CallCheckOp(LogLevel level,
+                                const char* file,
                                 const int line,
                                 const char* message,
                                 bool error_abort,
                                 const Us&... args) const {
-    prior_->CallCheckOp(file, line, message, error_abort, arg_, args...);
+    prior_->CallCheckOp(level, file, line, message, error_abort, arg_, args...);
   }
 
  private:
@@ -252,12 +263,12 @@ class LogStreamer<T, Ts...> final {
   const LogStreamer<Ts...>* prior_;
 };
 
-// Sentinel type used by CHECK_OR_RETURN to represent a void return.
+// Sentinel type used by R_ECHECK to represent a void return.
 // RET_VOID expands to an instance of this type; the VoidReturn
 // specialization of CheckOrReturnHelper then issues a void return.
 struct VoidReturn {};
 
-// Helper that makes CHECK_OR_RETURN support the << streaming syntax.
+// Helper that makes R_ECHECK support the << streaming syntax.
 //
 // When the check fails the macro expands to:
 //   return CheckOrReturnHelper<T>(val, ...) & LogStreamer<>() << extra...
@@ -268,19 +279,25 @@ template <typename ReturnType>
 class CheckOrReturnHelper final {
  public:
   CheckOrReturnHelper(ReturnType return_val,
+                      LogLevel level,
                       const char* file,
                       int line,
                       const char* message)
-      : return_val_(return_val), file_(file), line_(line), message_(message) {}
+      : return_val_(return_val),
+        level_(level),
+        file_(file),
+        line_(line),
+        message_(message) {}
 
   template <typename... Ts>
   FORCE_INLINE ReturnType operator&(const LogStreamer<Ts...>& streamer) const {
-    streamer.Call(file_, line_, message_, /*error_abort=*/false);
+    streamer.Call(level_, file_, line_, message_, /*error_abort=*/false);
     return return_val_;
   }
 
  private:
   ReturnType return_val_;
+  LogLevel level_;
   const char* file_;
   int line_;
   const char* message_;
@@ -293,17 +310,19 @@ template <>
 class CheckOrReturnHelper<VoidReturn> final {
  public:
   CheckOrReturnHelper(VoidReturn,
+                      LogLevel level,
                       const char* file,
                       int line,
                       const char* message)
-      : file_(file), line_(line), message_(message) {}
+      : level_(level), file_(file), line_(line), message_(message) {}
 
   template <typename... Ts>
   FORCE_INLINE void operator&(const LogStreamer<Ts...>& streamer) const {
-    streamer.Call(file_, line_, message_, /*error_abort=*/false);
+    streamer.Call(level_, file_, line_, message_, /*error_abort=*/false);
   }
 
  private:
+  LogLevel level_;
   const char* file_;
   int line_;
   const char* message_;
@@ -312,11 +331,13 @@ class CheckOrReturnHelper<VoidReturn> final {
 template <bool isCheckOp>
 class FatalLogCall final {
  public:
-  FatalLogCall(const char* file,
+  FatalLogCall(LogLevel level,
+               const char* file,
                int line,
                const char* message,
                bool error_abort = false)
-      : file_(file),
+      : level_(level),
+        file_(file),
         line_(line),
         message_(message),
         error_abort_(error_abort) {}
@@ -324,11 +345,13 @@ class FatalLogCall final {
   // This can be any binary operator with precedence lower than <<.
   template <typename... Ts>
   FORCE_INLINE void operator&(const LogStreamer<Ts...>& streamer) {
-    isCheckOp ? streamer.CallCheckOp(file_, line_, message_, error_abort_)
-              : streamer.Call(file_, line_, message_, error_abort_);
+    isCheckOp
+        ? streamer.CallCheckOp(level_, file_, line_, message_, error_abort_)
+        : streamer.Call(level_, file_, line_, message_, error_abort_);
   }
 
  private:
+  LogLevel level_;
   const char* file_;
   int line_;
   const char* message_;
@@ -358,20 +381,22 @@ void UnreachableCodeReached();
 // in a particularly convoluted way with an extra ?: because that appears to be
 // the simplest construct that keeps Visual Studio from complaining about
 // condition being unused).
-#define EAT_STREAM_PARAMETERS(condition)                                      \
-  (condition) ? static_cast<void>(0)                                          \
-              : ::base::checks_impl::FatalLogCall<false>(__FILE__, __LINE__,  \
-                                                         #condition, false) & \
-                    ::base::checks_impl::LogStreamer<>()
+#define EAT_STREAM_PARAMETERS(condition)                                       \
+  (condition)                                                                  \
+      ? static_cast<void>(0)                                                   \
+      : ::base::checks_impl::FatalLogCall<false>(                              \
+            ::base::LogLevel::kError, __FILE__, __LINE__, #condition, false) & \
+            ::base::checks_impl::LogStreamer<>()
 
 // Call EAT_STREAM_PARAMETERS with an argument that fails to compile if
 // values of the same types as `a` and `b` can't be compared with the given
 // operation, and that would evaluate `a` and `b` if evaluated.
-#define EAT_STREAM_PARAMETERS_OP(op, val1, val2)                  \
-  ::base::Safe##name((val1), (val2))                              \
-      ? static_cast<void>(0)                                      \
-      : ::base::checks_impl::FatalLogCall<true>(                  \
-            __FILE__, __LINE__, #val1 " " #op " " #val2, false) & \
+#define EAT_STREAM_PARAMETERS_OP(op, val1, val2)          \
+  ::base::Safe##name((val1), (val2))                      \
+      ? static_cast<void>(0)                              \
+      : ::base::checks_impl::FatalLogCall<true>(          \
+            ::base::LogLevel::kError, __FILE__, __LINE__, \
+            #val1 " " #op " " #val2, false) &             \
             ::base::checks_impl::LogStreamer<>() << (val1) << (val2)
 
 // CHECK dies with a fatal error if condition is not true. It is *not*
@@ -383,17 +408,19 @@ void UnreachableCodeReached();
 //
 // CHECK_OP is a helper macro for binary operators.
 // Don't use this macro directly in your code, use CHECK_EQ et al below.
-#define CHECK(condition)                                                     \
-  (condition) ? static_cast<void>(0)                                         \
-              : ::base::checks_impl::FatalLogCall<false>(__FILE__, __LINE__, \
-                                                         #condition, true) & \
-                    ::base::checks_impl::LogStreamer<>()
+#define CHECK(condition)                                                      \
+  (condition)                                                                 \
+      ? static_cast<void>(0)                                                  \
+      : ::base::checks_impl::FatalLogCall<false>(                             \
+            ::base::LogLevel::kError, __FILE__, __LINE__, #condition, true) & \
+            ::base::checks_impl::LogStreamer<>()
 
-#define CHECK_OP(name, op, val1, val2)                           \
-  ::base::Safe##name((val1), (val2))                             \
-      ? static_cast<void>(0)                                     \
-      : ::base::checks_impl::FatalLogCall<true>(                 \
-            __FILE__, __LINE__, #val1 " " #op " " #val2, true) & \
+#define CHECK_OP(name, op, val1, val2)                    \
+  ::base::Safe##name((val1), (val2))                      \
+      ? static_cast<void>(0)                              \
+      : ::base::checks_impl::FatalLogCall<true>(          \
+            ::base::LogLevel::kError, __FILE__, __LINE__, \
+            #val1 " " #op " " #val2, true) &              \
             ::base::checks_impl::LogStreamer<>() << (val1) << (val2)
 
 #define CHECK_EQ(val1, val2) CHECK_OP(Eq, ==, val1, val2)
@@ -435,8 +462,9 @@ void UnreachableCodeReached();
         UNREACHABLE_FILE_AND_LINE_CALL_ARGS);    \
   } while (0)
 
-#define FATAL()                                                             \
-  ::base::checks_impl::FatalLogCall<false>(__FILE__, __LINE__, "FATAL()") & \
+#define FATAL()                                                                \
+  ::base::checks_impl::FatalLogCall<false>(::base::LogLevel::kError, __FILE__, \
+                                           __LINE__, "FATAL()") &              \
       ::base::checks_impl::LogStreamer<>()
 
 // Performs the integer division a/b and returns the result. CHECKs that the
@@ -447,25 +475,34 @@ inline T CheckedDivExact(T a, T b) {
   return a / b;
 }
 
-// CHECK_OR_RETURN(condition, returnValue) logs a non-fatal message and returns
+// R_ECHECK(condition, returnValue) logs a non-fatal message and returns
 // returnValue when condition is false; falls through silently when true.
 //
 // The << operator is supported for extra context, just like CHECK:
-//   CHECK_OR_RETURN(ptr != nullptr, false) << "ptr was null";
+//   R_ECHECK(ptr != nullptr, false) << "ptr was null";
 //
 // For void functions use the RET_VOID sentinel:
-//   CHECK_OR_RETURN(ok, RET_VOID) << "something went wrong";
+//   R_ECHECK(ok, RET_VOID) << "something went wrong";
 //
 // Implementation note: the `for` loop (which executes its body at most once)
 // lets the return statement be an expression, so the << chain is parsed as
 // part of that expression before the semicolon.  This avoids the dangling-else
 // problem that a bare `if` would introduce.
-#define CHECK_OR_RETURN(condition, returnValue)                             \
-  for (bool _check_cond_ = static_cast<bool>(condition); !_check_cond_;)    \
+#define R_ECHECK(condition, returnValue)                                  \
+  for (bool _check_cond_ = static_cast<bool>(condition); !_check_cond_;)  \
     return ::base::checks_impl::CheckOrReturnHelper<                        \
-               std::decay_t<decltype(returnValue)>>(                        \
-               (returnValue), __FILE__, __LINE__, #condition) &             \
-           ::base::checks_impl::LogStreamer<>()
+              std::decay_t<decltype(returnValue)>>(                        \
+              (returnValue), ::base::LogLevel::kError, __FILE__, __LINE__, \
+              #condition) &                                                \
+          ::base::checks_impl::LogStreamer<>()
+
+#define R_WCHECK(condition, returnValue)                                    \
+  for (bool _check_cond_ = static_cast<bool>(condition); !_check_cond_;)    \
+    return ::base::checks_impl::CheckOrReturnHelper<                          \
+              std::decay_t<decltype(returnValue)>>(                          \
+              (returnValue), ::base::LogLevel::kWarning, __FILE__, __LINE__, \
+              #condition) &                                                  \
+          ::base::checks_impl::LogStreamer<>()
 
 }  // namespace base
 
