@@ -63,15 +63,15 @@
 
 // Define a stub (a function imported from a dll that is dereferenced once the
 // library is actually loaded)
-#define DEF_STUB(RETTYPE, FN_NAME, ...)                                        \
-  typedef RETTYPE(__CALLCONV* FN_NAME##_ptr)(__VA_ARGS__);                     \
-  __pragma(warning(disable : 4273 4716)) __pragma(optimize("", off))           \
-      RETTYPE __CALLCONV                                                       \
-      FN_NAME(__VA_ARGS__) {                                                   \
-    FATAL_ERROR("Stubbed function " #FN_NAME                                   \
-                " was called instead of the real function. Has STUB_FUNCTION " \
-                "been called for this function?");                             \
-  }                                                                            \
+#define DEF_STUB(RETTYPE, FN_NAME, ...)                                       \
+  typedef RETTYPE(__CALLCONV* FN_NAME##_ptr)(__VA_ARGS__);                    \
+  __pragma(warning(disable : 4273 4716)) __pragma(optimize("", off))          \
+      RETTYPE __CALLCONV                                                      \
+      FN_NAME(__VA_ARGS__) {                                                  \
+    FATAL() << "Stubbed function " #FN_NAME                                   \
+               " was called instead of the real function. Has STUB_FUNCTION " \
+               "been called for this function?";                              \
+  }                                                                           \
   __pragma(optimize("", on)) __pragma(warning(default : 4273 4716))
 // Note: the fatal error also enforce the stub to contain unique instructions,
 // which is needed to prevent Release x86 to merge multiple stubs together

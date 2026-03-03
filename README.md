@@ -6,10 +6,11 @@
 
 主要模块：
 - `base/`： 基础库框架核心实现（断言、日志、核心接口、线程、锁）。
-- `aegix_injection/`：注入相关实现（注入逻辑、辅助函数）。
-- `aegix_injector/`：注入器可执行程序源代码。
-- `aegix_samples/`：示例程序，展示如何使用 `hook_core`。
-- `aegix_tests/`：单元测试和集成测试。
+- `hooking/`：hooking的核心函数
+- `injection/`：注入相关实现（注入逻辑、辅助函数）。
+- `injector/`：注入器可执行程序源代码。
+- `samples/`：示例程序，展示如何使用 `hooking`。
+- `tests/`：单元测试和集成测试。
 - `cmake/`：工程的 CMake 脚本和第三方依赖集成。
 
 功能简介：

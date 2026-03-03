@@ -93,7 +93,7 @@ int main() {
   base::logError("This message is silenced - you will NOT see it");
   std::cout << "(no log line above - callback is null)\n";
 
-  DCHECK(false) << "Check Error If Debug mode....";  // This will not print anything in release mode, but will print an error message in debug mode.
+  DCHECK(false) << "Check Error If Debug mode....\n";  // This will not print anything in release mode, but will print an error message in debug mode.
 
   // ------------------------------------------------------------------
   // Restore and wrap up
