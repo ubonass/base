@@ -10,7 +10,8 @@
 #define DCHECK_IS_ON 0
 #endif
 
-#define RET_VOID
+#define RET_VOID \
+  ::base::checks_impl::VoidReturn {}
 
 #include <cstdint>
 #include <memory>
@@ -251,6 +252,63 @@ class LogStreamer<T, Ts...> final {
   const LogStreamer<Ts...>* prior_;
 };
 
+// Sentinel type used by CHECK_OR_RETURN to represent a void return.
+// RET_VOID expands to an instance of this type; the VoidReturn
+// specialization of CheckOrReturnHelper then issues a void return.
+struct VoidReturn {};
+
+// Helper that makes CHECK_OR_RETURN support the << streaming syntax.
+//
+// When the check fails the macro expands to:
+//   return CheckOrReturnHelper<T>(val, ...) & LogStreamer<>() << extra...
+// Operator precedence ensures << binds tighter than &, so the full
+// LogStreamer chain is built first and then passed to operator&, which
+// logs the message (non-fatally) and returns the stored value.
+template <typename ReturnType>
+class CheckOrReturnHelper final {
+ public:
+  CheckOrReturnHelper(ReturnType return_val,
+                      const char* file,
+                      int line,
+                      const char* message)
+      : return_val_(return_val), file_(file), line_(line), message_(message) {}
+
+  template <typename... Ts>
+  FORCE_INLINE ReturnType operator&(const LogStreamer<Ts...>& streamer) const {
+    streamer.Call(file_, line_, message_, /*error_abort=*/false);
+    return return_val_;
+  }
+
+ private:
+  ReturnType return_val_;
+  const char* file_;
+  int line_;
+  const char* message_;
+};
+
+// Void specialization: operator& returns void so that
+//   return CheckOrReturnHelper<VoidReturn>(...) & LogStreamer<>()
+// is a valid return statement in a void function.
+template <>
+class CheckOrReturnHelper<VoidReturn> final {
+ public:
+  CheckOrReturnHelper(VoidReturn,
+                      const char* file,
+                      int line,
+                      const char* message)
+      : file_(file), line_(line), message_(message) {}
+
+  template <typename... Ts>
+  FORCE_INLINE void operator&(const LogStreamer<Ts...>& streamer) const {
+    streamer.Call(file_, line_, message_, /*error_abort=*/false);
+  }
+
+ private:
+  const char* file_;
+  int line_;
+  const char* message_;
+};
+
 template <bool isCheckOp>
 class FatalLogCall final {
  public:
@@ -300,19 +358,19 @@ void UnreachableCodeReached();
 // in a particularly convoluted way with an extra ?: because that appears to be
 // the simplest construct that keeps Visual Studio from complaining about
 // condition being unused).
-#define EAT_STREAM_PARAMETERS(condition)                         \
-  (condition) ? static_cast<void>(0)                             \
-              : ::base::checks_impl::FatalLogCall<false>( \
-                    __FILE__, __LINE__, #condition, false) &     \
+#define EAT_STREAM_PARAMETERS(condition)                                      \
+  (condition) ? static_cast<void>(0)                                          \
+              : ::base::checks_impl::FatalLogCall<false>(__FILE__, __LINE__,  \
+                                                         #condition, false) & \
                     ::base::checks_impl::LogStreamer<>()
 
 // Call EAT_STREAM_PARAMETERS with an argument that fails to compile if
 // values of the same types as `a` and `b` can't be compared with the given
 // operation, and that would evaluate `a` and `b` if evaluated.
 #define EAT_STREAM_PARAMETERS_OP(op, val1, val2)                  \
-  ::base::Safe##name((val1), (val2))                       \
+  ::base::Safe##name((val1), (val2))                              \
       ? static_cast<void>(0)                                      \
-      : ::base::checks_impl::FatalLogCall<true>(           \
+      : ::base::checks_impl::FatalLogCall<true>(                  \
             __FILE__, __LINE__, #val1 " " #op " " #val2, false) & \
             ::base::checks_impl::LogStreamer<>() << (val1) << (val2)
 
@@ -325,16 +383,16 @@ void UnreachableCodeReached();
 //
 // CHECK_OP is a helper macro for binary operators.
 // Don't use this macro directly in your code, use CHECK_EQ et al below.
-#define CHECK(condition)                                         \
-  (condition) ? static_cast<void>(0)                             \
-              : ::base::checks_impl::FatalLogCall<false>( \
-                    __FILE__, __LINE__, #condition, true) &      \
+#define CHECK(condition)                                                     \
+  (condition) ? static_cast<void>(0)                                         \
+              : ::base::checks_impl::FatalLogCall<false>(__FILE__, __LINE__, \
+                                                         #condition, true) & \
                     ::base::checks_impl::LogStreamer<>()
 
 #define CHECK_OP(name, op, val1, val2)                           \
-  ::base::Safe##name((val1), (val2))                      \
+  ::base::Safe##name((val1), (val2))                             \
       ? static_cast<void>(0)                                     \
-      : ::base::checks_impl::FatalLogCall<true>(          \
+      : ::base::checks_impl::FatalLogCall<true>(                 \
             __FILE__, __LINE__, #val1 " " #op " " #val2, true) & \
             ::base::checks_impl::LogStreamer<>() << (val1) << (val2)
 
@@ -371,15 +429,14 @@ void UnreachableCodeReached();
 
 // Kills the process with an error message. Never returns. Use when you wish to
 // assert that a point in the code is never reached.
-#define CHECK_NOTREACHED()                              \
-  do {                                                  \
+#define CHECK_NOTREACHED()                       \
+  do {                                           \
     ::base::checks_impl::UnreachableCodeReached( \
-        UNREACHABLE_FILE_AND_LINE_CALL_ARGS);           \
+        UNREACHABLE_FILE_AND_LINE_CALL_ARGS);    \
   } while (0)
 
-#define FATAL()                                                       \
-  ::base::checks_impl::FatalLogCall<false>(__FILE__, __LINE__, \
-                                                  "FATAL()") &        \
+#define FATAL()                                                             \
+  ::base::checks_impl::FatalLogCall<false>(__FILE__, __LINE__, "FATAL()") & \
       ::base::checks_impl::LogStreamer<>()
 
 // Performs the integer division a/b and returns the result. CHECKs that the
@@ -390,14 +447,25 @@ inline T CheckedDivExact(T a, T b) {
   return a / b;
 }
 
-#define CHECK_OR_RETURN(condition, returnValue) \
-  {                                             \
-    const bool _check_cond_ = (condition);      \
-    if (!_check_cond_) {                        \
-      EAT_STREAM_PARAMETERS(_check_cond_);      \
-      return returnValue;                       \
-    }                                           \
-  }
+// CHECK_OR_RETURN(condition, returnValue) logs a non-fatal message and returns
+// returnValue when condition is false; falls through silently when true.
+//
+// The << operator is supported for extra context, just like CHECK:
+//   CHECK_OR_RETURN(ptr != nullptr, false) << "ptr was null";
+//
+// For void functions use the RET_VOID sentinel:
+//   CHECK_OR_RETURN(ok, RET_VOID) << "something went wrong";
+//
+// Implementation note: the `for` loop (which executes its body at most once)
+// lets the return statement be an expression, so the << chain is parsed as
+// part of that expression before the semicolon.  This avoids the dangling-else
+// problem that a bare `if` would introduce.
+#define CHECK_OR_RETURN(condition, returnValue)                             \
+  for (bool _check_cond_ = static_cast<bool>(condition); !_check_cond_;)    \
+    return ::base::checks_impl::CheckOrReturnHelper<                        \
+               std::decay_t<decltype(returnValue)>>(                        \
+               (returnValue), __FILE__, __LINE__, #condition) &             \
+           ::base::checks_impl::LogStreamer<>()
 
 }  // namespace base
 
