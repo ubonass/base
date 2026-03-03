@@ -178,9 +178,20 @@ int MultiGuard(bool a, bool b) {
   return 0;
 }
 
-// Void function: use the RET_VOID sentinel (expands to nothing).
+// Void function: use the RET_VOID sentinel.
 void VoidGuard(bool cond, bool& body_ran) {
   CHECK_OR_RETURN(cond, RET_VOID);
+  body_ran = true;
+}
+
+// << streaming variants — verify the syntax compiles and still returns.
+int IntReturnWithMessage(bool cond) {
+  CHECK_OR_RETURN(cond, -1) << "cond was false, value=" << 42;
+  return 0;
+}
+
+void VoidGuardWithMessage(bool cond, bool& body_ran) {
+  CHECK_OR_RETURN(cond, RET_VOID) << "guard failed";
   body_ran = true;
 }
 
@@ -223,7 +234,7 @@ TEST(CheckOrReturn, VoidBodyExecutesWhenTrue) {
   EXPECT_TRUE(ran);
 }
 
-// Condition side effects must always run (EAT_STREAM_PARAMETERS evaluates it).
+// Condition side effects must always run.
 TEST(CheckOrReturn, ConditionIsAlwaysEvaluated) {
   int calls = 0;
   auto fn = [&]() -> int {
@@ -232,4 +243,25 @@ TEST(CheckOrReturn, ConditionIsAlwaysEvaluated) {
   };
   EXPECT_EQ(fn(), -1);
   EXPECT_EQ(calls, 1);
+}
+
+// << streaming: syntax compiles and return value is still correct.
+TEST(CheckOrReturn, StreamingReturnsFalseConditionValue) {
+  EXPECT_EQ(IntReturnWithMessage(false), -1);
+}
+
+TEST(CheckOrReturn, StreamingFallsThroughOnTrueCondition) {
+  EXPECT_EQ(IntReturnWithMessage(true), 0);
+}
+
+TEST(CheckOrReturn, StreamingVoidSkipsBodyWhenFalse) {
+  bool ran = false;
+  VoidGuardWithMessage(false, ran);
+  EXPECT_FALSE(ran);
+}
+
+TEST(CheckOrReturn, StreamingVoidBodyExecutesWhenTrue) {
+  bool ran = false;
+  VoidGuardWithMessage(true, ran);
+  EXPECT_TRUE(ran);
 }

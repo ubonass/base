@@ -66,12 +66,23 @@ target_link_libraries(task_queue_test
     ${PROJECT_NAME}
 )
 
+add_executable(type_reflect_test
+  type_reflect_test.cc
+)
+
+target_link_libraries(type_reflect_test
+  PRIVATE
+    GTest::gtest_main
+    ${PROJECT_NAME}
+)
+
 include(GoogleTest)
 
 set(TEST_EXECUTABLES
   checks_test
   event_test
   task_queue_test
+  type_reflect_test
 )
 
 # display the tests in a "tests" folder in IDEs that support it (e.g. Visual Studio)

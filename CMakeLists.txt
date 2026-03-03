@@ -8,19 +8,24 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+# On MSVC, treat all source files as UTF-8 so that headers containing
+# non-ASCII characters (e.g. Chinese comments) compile without C4819.
+if(MSVC)
+  add_compile_options(/utf-8)
+endif()
+
 # ============================================================
 # Dependencies (managed via FetchContent, one file per dep)
 # ============================================================
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
-if(WIN32)
-  include(zydis)
-  include(DetoursBuild)
-endif()
-
 include_directories(${CMAKE_CURRENT_SOURCE_DIR})
 
 add_subdirectory(base)
+
+if(WIN32)
+  add_subdirectory(hooking)
+endif()
 
 include(GNUInstallDirs)
 
