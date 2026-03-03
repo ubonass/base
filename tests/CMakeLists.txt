@@ -36,32 +36,42 @@ endif()
 # ---------------------------------------------------------------------------
 # Test executable
 # ---------------------------------------------------------------------------
-add_executable(test_base_checks
-  test_base_checks.cc
+add_executable(base_checks_test
+  base_checks_test.cc
 )
 
-target_link_libraries(test_base_checks
+target_link_libraries(base_checks_test
   PRIVATE
     GTest::gtest_main  # provides main()
-    aegix_base
+    base
 )
 
-add_executable(test_base_event
-  test_base_event.cc
+add_executable(base_event_test
+  base_event_test.cc
 )
 
-target_link_libraries(test_base_event
+target_link_libraries(base_event_test
   PRIVATE
     GTest::gtest_main  # provides main()
-    aegix_base
+    base
 )
 
+add_executable(task_queue_test
+  task_queue_test.cc
+)
+
+target_link_libraries(task_queue_test
+  PRIVATE
+    GTest::gtest_main  # provides main()
+    base
+)
 
 include(GoogleTest)
 
 set(TEST_EXECUTABLES 
-  test_base_checks
-  test_base_event
+  base_checks_test
+  base_event_test
+  task_queue_test
 )
 
 foreach(test_executable IN LISTS TEST_EXECUTABLES)

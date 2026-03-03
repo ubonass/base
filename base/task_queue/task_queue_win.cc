@@ -245,8 +245,9 @@ void TaskQueueWin::PostDelayedTaskImpl(absl::AnyInvocable<void() &&> task,
     return;
   }
 
-  if (start_time) {
-    delay -= (CurrentTime() - *start_time);
+  auto now = CurrentTimestamp();
+  if (start_time && now > *start_time) {
+    delay -= (now - *start_time);
   }
 
   auto* task_info = new DelayedTaskInfo(delay, std::move(task));

@@ -2,8 +2,8 @@
 
 #include <string>
 
-#include "aegix_base/checks.h"
-#include "aegix_base/logging.h"
+#include "base/checks.h"
+#include "base/logging.h"
 
 // =============================================================================
 // Log capture

@@ -4,7 +4,7 @@ add_executable(logging_demo
 
 target_link_libraries(logging_demo
   PRIVATE
-    aegix_base
+    base
 )
 
 target_compile_options(logging_demo PRIVATE /W4 /WX)

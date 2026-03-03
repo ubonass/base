@@ -1,11 +1,11 @@
 
 #include <gtest/gtest.h>
 
-#include "aegix_base/checks.h"
-#include "aegix_base/event.h"
-#include "aegix_base/platform_thread.h"
-#include "aegix_base/time_utils.h"
-#include "aegix_base/units/time_delta.h"
+#include "base/checks.h"
+#include "base/event.h"
+#include "base/platform_thread.h"
+#include "base/time_utils.h"
+#include "base/units/time_delta.h"
 
 namespace aegix::base {
 

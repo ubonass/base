@@ -48,6 +48,8 @@ class TaskQueueFactory {
       Priority priority) const = 0;
 };
 
+std::unique_ptr<TaskQueueFactory> CreateDefaultTaskQueueFactory();
+
 }  // namespace aegix::base
 
 #endif  // BASE_TASK_QUEUE_TASK_QUEUE_FACTORY_H_
