@@ -68,11 +68,14 @@ target_link_libraries(task_queue_test
 
 include(GoogleTest)
 
-set(TEST_EXECUTABLES 
+set(TEST_EXECUTABLES
   base_checks_test
   base_event_test
   task_queue_test
 )
+
+# display the tests in a "tests" folder in IDEs that support it (e.g. Visual Studio)
+set_target_properties(${TEST_EXECUTABLES} PROPERTIES FOLDER "tests")
 
 foreach(test_executable IN LISTS TEST_EXECUTABLES)
   gtest_discover_tests(${test_executable}

@@ -59,3 +59,6 @@ else()
     PRIVATE -Wall -Wextra -Werror
   )
 endif()
+
+# display the base library in a "base" folder in IDEs that support it (e.g. Visual Studio)
+set_target_properties(base PROPERTIES FOLDER "base")
