@@ -207,7 +207,7 @@ DWORD CreateProcessAndInject(const CreateProcessAndInjectParams& params,
 
   LOGI("Starting process [{}] args [{}] cwd [{}] session {}",
        base::ToUtf8(params.application_name), base::ToUtf8(params.command_line),
-       base::ToUtf8(params.cwd), params.session);
+       base::ToUtf8(params.current_work_directory), params.session);
 
   // Record whether the caller originally requested CREATE_SUSPENDED.
   // The injector will re-suspend the main thread after its own init if true.
@@ -256,9 +256,20 @@ DWORD CreateProcessAndInject(const CreateProcessAndInjectParams& params,
     LOGI(
         "CreateProcessAndInject: no injector DLL, launching without injection");
     const BOOL created = params.create_process_func(
-        params.application_name, params.command_line, params.process_attributes,
-        params.thread_attributes, params.inherit_handles, creation_flags,
-        vars.Ptr(), params.cwd, params.startup_info, process_info);
+        params.application_name, /*[in, optional] The name of the application to
+                                    execute*/
+        params.command_line,     /*[in, out, optional] Command line string
+                                    (including arguments)*/
+        params
+            .process_attributes,  /*[in, optional] Process security attributes*/
+        params.thread_attributes, /*[in, optional] Thread security attributes*/
+        params.inherit_handles,   /*[in] Whether to inherit handles*/
+        creation_flags,           /*[in] Process creation flags*/
+        vars.Ptr(),               /*[in, optional] Environment variables block*/
+        params.current_work_directory, /*[in, optional] Current working
+                                          directory*/
+        params.startup_info,           /*[in] Startup information*/
+        process_info /*[out] Process information*/);
     if (!created) {
       const DWORD err = GetLastError();
       LOGE("CreateProcessAndInject: CreateProcess failed, error {}", err);
@@ -272,9 +283,19 @@ DWORD CreateProcessAndInject(const CreateProcessAndInjectParams& params,
   creation_flags |= CREATE_SUSPENDED;
 
   const BOOL created = params.create_process_func(
-      params.application_name, params.command_line, params.process_attributes,
-      params.thread_attributes, params.inherit_handles, creation_flags,
-      vars.Ptr(), params.cwd, params.startup_info, process_info);
+      params.application_name, /*[in, optional] The name of the application to
+                                  execute*/
+      params.command_line, /*[in, out, optional] Command line string (including
+                              arguments)*/
+      params.process_attributes, /*[in, optional] Process security attributes*/
+      params.thread_attributes,  /*[in, optional] Thread security attributes*/
+      params.inherit_handles,    /*[in] Whether to inherit handles*/
+      creation_flags,            /*[in] Process creation flags*/
+      vars.Ptr(),                /*[in, optional] Environment variables block*/
+      params
+          .current_work_directory, /*[in, optional] Current working directory*/
+      params.startup_info,         /*[in] Startup information*/
+      process_info /*[out] Process information*/);
   if (!created) {
     const DWORD err = GetLastError();
     LOGE("CreateProcessAndInject: CreateProcess failed, error {}", err);

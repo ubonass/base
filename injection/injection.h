@@ -113,16 +113,69 @@ NODISCARD bool KillProcessInfo(LPPROCESS_INFORMATION process_info);
 // Function-pointer type matching the signature of CreateProcessW.
 // Passed to CreateProcessAndInject to allow callers to supply a hooked or
 // alternative implementation of process creation.
+/**
+ * @brief Function pointer type for the CreateProcessW Windows API function.
+ *
+ * CreateProcessW creates a new process and its primary thread. The new process
+ * runs in the security context of the calling process.
+ */
 typedef BOOL(__CALLCONV* CreateProcessW_func)(
+    /** [in, optional] The name of the module to be executed.
+     *  This can be a full path, a partial path, or a module name that will be
+     * searched in the system path. If NULL, the module name must be the first
+     * white space-delimited token in the lpCommandLine string. */
     LPCWSTR application_name,
+
+    /** [in, out, optional] The command line to be executed.
+     *  The maximum length is 32767 characters, including the Unicode
+     * terminating null character. This parameter must be a writable buffer as
+     * the function may modify its contents. If both lpApplicationName and
+     * lpCommandLine are non-NULL, lpApplicationName specifies the module to
+     * execute, and lpCommandLine specifies the command line. */
     LPWSTR command_line,
+
+    /** [in, optional] A pointer to a SECURITY_ATTRIBUTES structure that
+     * determines whether the returned handle to the new process object can be
+     * inherited by child processes. If NULL, the handle cannot be inherited. */
     LPSECURITY_ATTRIBUTES process_attributes,
+
+    /** [in, optional] A pointer to a SECURITY_ATTRIBUTES structure that
+     * determines whether the returned handle to the new thread object can be
+     * inherited by child processes. If NULL, the handle cannot be inherited. */
     LPSECURITY_ATTRIBUTES thread_attributes,
+
+    /** [in] If this parameter is TRUE, each inheritable handle in the calling
+     * process is inherited by the new process. If FALSE, the handles are not
+     * inherited. */
     BOOL inherit_handles,
+
+    /** [in] The flags that control the priority class and the creation of the
+     * process. Common values: 0 (default), CREATE_NEW_CONSOLE,
+     * CREATE_SUSPENDED, DETACHED_PROCESS, CREATE_NO_WINDOW, etc. */
     DWORD creation_flags,
+
+    /** [in, optional] A pointer to the environment block for the new process.
+     *  If NULL, the new process uses the environment of the calling process.
+     *  The environment block is a null-terminated block of null-terminated
+     * strings. */
     LPVOID environment,
-    LPCWSTR cwd,
+
+    /** [in, optional] The full path to the current directory for the new
+     * process. The string must be a full path. If NULL, the new process will
+     * have the same current drive and directory as the calling
+     * process.(work_directory) */
+    LPCWSTR current_work_directory,
+
+    /** [in] A pointer to a STARTUPINFOW structure that determines how the main
+     * window for the new process should appear. This parameter must be filled
+     * with zeros and the cb member must be set to sizeof(STARTUPINFOW) before
+     * use. */
     LPSTARTUPINFOW startup_info,
+
+    /** [out] A pointer to a PROCESS_INFORMATION structure that receives
+     * identification information about the new process, including handles and
+     * IDs. The caller is responsible for closing the returned process and
+     * thread handles when they are no longer needed. */
     LPPROCESS_INFORMATION process_info);
 
 // ---------------------------------------------------------------------------
@@ -162,7 +215,7 @@ struct CreateProcessAndInjectParams {
   LPVOID environment = nullptr;
 
   // Working directory.  nullptr → inherit the current directory.
-  const wchar_t* cwd = nullptr;
+  const wchar_t* current_work_directory = nullptr;
 
   // Required: must be set to a valid STARTUPINFOW with cb =
   // sizeof(STARTUPINFOW).
