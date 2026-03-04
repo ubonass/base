@@ -67,13 +67,13 @@ static_assert(sizeof(InjectorInitializationData) == 12,
 //
 // Returns TRUE on success, FALSE if |vars| is null or the Set call fails.
 // ---------------------------------------------------------------------------
-NODISCARD BOOL CreateInjectorInitializationData(
-    int index,
-    bool suspend_after_init,
-    core::EnvBlock<WCHAR>* vars,
-    core::IsolatedSession session,
-    core::WaitForDebugger wait_for_debugger,
-    base::TimeDelta create_process_timeout);
+NODISCARD BOOL
+CreateInjectorInitializationData(int index,
+                                 bool suspend_after_init,
+                                 core::EnvBlock<WCHAR>* vars,
+                                 core::IsolatedSession session,
+                                 core::WaitForDebugger wait_for_debugger,
+                                 base::TimeDelta create_process_timeout);
 
 // ---------------------------------------------------------------------------
 // GetInjectorInitializationData
@@ -129,8 +129,14 @@ typedef BOOL(__CALLCONV* CreateProcessW_func)(
 // CreateProcessAndInject
 //
 // Creates a child process via |create_process_func| and injects the matching
-// architecture injector DLL (gi_injector_x86.dll or gi_injector_x64.dll)
-// before the process entry point runs.
+// architecture injector DLL before the process entry point runs.
+//
+// The injector DLL filename is constructed from |injector_dll_name| and the
+// detected child architecture:
+//   |injector_dll_name| = L"my_injector"
+//     → child is x86: my_injector_x86.dll
+//     → child is x64: my_injector_x64.dll
+// Both DLL files must reside in the same directory as the host module.
 //
 // The function always passes CREATE_SUSPENDED to the underlying CreateProcess
 // so that injection can occur before any user code executes.  If the original
@@ -146,6 +152,10 @@ typedef BOOL(__CALLCONV* CreateProcessW_func)(
 //                         child; may be a hooked implementation.
 //   index               - Zero-based slot index of the new process within its
 //                         session.
+//   injector_dll_name   - Name prefix of the injector DLL (without architecture
+//                         suffix or extension), e.g. L"my_injector".
+//                         The actual file loaded is <prefix>_x86.dll or
+//                         <prefix>_x64.dll depending on the child's bitness.
 //   application_name    - Passed directly to CreateProcessW (may be null).
 //   command_line        - Passed directly to CreateProcessW (may be null).
 //   process_attributes  - Security attributes for the process handle, or null.
@@ -169,22 +179,22 @@ typedef BOOL(__CALLCONV* CreateProcessW_func)(
 //
 // Returns ERROR_SUCCESS on success, or a Win32 error code on failure.
 // ---------------------------------------------------------------------------
-NODISCARD DWORD
-CreateProcessAndInject(CreateProcessW_func create_process_func,
-                       int index,
-                       const wchar_t* application_name,
-                       wchar_t* command_line,
-                       LPSECURITY_ATTRIBUTES process_attributes,
-                       LPSECURITY_ATTRIBUTES thread_attributes,
-                       bool inherit_handles,
-                       DWORD creation_flags,
-                       LPVOID environment,
-                       const wchar_t* cwd,
-                       LPSTARTUPINFOW startup_info,
-                       LPPROCESS_INFORMATION process_info,
-                       core::IsolatedSession session,
-                       core::WaitForDebugger wait_for_debugger,
-                       base::TimeDelta timeout);
+NODISCARD DWORD CreateProcessAndInject(CreateProcessW_func create_process_func,
+                                       int index,
+                                       const wchar_t* injector_dll_name,
+                                       const wchar_t* application_name,
+                                       wchar_t* command_line,
+                                       LPSECURITY_ATTRIBUTES process_attributes,
+                                       LPSECURITY_ATTRIBUTES thread_attributes,
+                                       bool inherit_handles,
+                                       DWORD creation_flags,
+                                       LPVOID environment,
+                                       const wchar_t* cwd,
+                                       LPSTARTUPINFOW startup_info,
+                                       LPPROCESS_INFORMATION process_info,
+                                       core::IsolatedSession session,
+                                       core::WaitForDebugger wait_for_debugger,
+                                       base::TimeDelta timeout);
 
 }  // namespace injection
 

@@ -20,23 +20,15 @@ namespace injection {
 
 namespace {
 
-// Returns the full path to the injector DLL for the requested architecture.
-// The result is computed once on first use and cached thereafter.
-const std::wstring& GetInjectorDllPath(bool is_x86) {
-  auto build_path = [](const wchar_t* dll_name) -> std::wstring {
-    std::wstring path = std::wstring(core::GetCurrentModuleFolder());
-    path += dll_name;
-    if (!PathFileExistsW(path.c_str())) {
-      LOGE("Injector DLL not found: {}", base::ToUtf8(path.c_str()));
-    }
-    return path;
-  };
-  if (is_x86) {
-    static const std::wstring k_path_x86 = build_path(L"gi_injector_x86.dll");
-    return k_path_x86;
-  }
-  static const std::wstring k_path_x64 = build_path(L"gi_injector_x64.dll");
-  return k_path_x64;
+// Constructs the full path to the injector DLL for the requested architecture.
+// The filename is: <folder><dll_prefix>_x86.dll  or
+// <folder><dll_prefix>_x64.dll where <folder> is the directory of the host
+// module (with trailing backslash).
+std::wstring GetInjectorDllPath(const wchar_t* dll_prefix, bool is_x86) {
+  std::wstring path = std::wstring(core::GetCurrentModuleFolder());
+  path += dll_prefix;
+  path += is_x86 ? L"_x86.dll" : L"_x64.dll";
+  return path;
 }
 
 // ---------------------------------------------------------------------------
@@ -114,13 +106,12 @@ bool ModifyCommandLine(const wchar_t* application_name,
 // Public API
 // ---------------------------------------------------------------------------
 
-BOOL CreateInjectorInitializationData(
-    int index,
-    bool suspend_after_init,
-    core::EnvBlock<WCHAR>* vars,
-    core::IsolatedSession session,
-    core::WaitForDebugger wait_for_debugger,
-    base::TimeDelta create_process_timeout) {
+BOOL CreateInjectorInitializationData(int index,
+                                      bool suspend_after_init,
+                                      core::EnvBlock<WCHAR>* vars,
+                                      core::IsolatedSession session,
+                                      core::WaitForDebugger wait_for_debugger,
+                                      base::TimeDelta create_process_timeout) {
   if (!vars) {
     LOGE("CreateInjectorInitializationData: vars is nullptr");
     return FALSE;
@@ -204,22 +195,22 @@ bool KillProcessInfo(LPPROCESS_INFORMATION process_info) {
   return true;
 }
 
-DWORD CreateProcessAndInject(
-    CreateProcessW_func create_process_func,
-    int index,
-    const wchar_t* application_name,
-    wchar_t* command_line,
-    LPSECURITY_ATTRIBUTES process_attributes,
-    LPSECURITY_ATTRIBUTES thread_attributes,
-    bool inherit_handles,
-    DWORD creation_flags,
-    LPVOID environment,
-    const wchar_t* cwd,
-    LPSTARTUPINFOW startup_info,
-    LPPROCESS_INFORMATION process_info,
-    core::IsolatedSession session,
-    core::WaitForDebugger wait_for_debugger,
-    base::TimeDelta timeout) {
+DWORD CreateProcessAndInject(CreateProcessW_func create_process_func,
+                             int index,
+                             const wchar_t* injector_dll_name,
+                             const wchar_t* application_name,
+                             wchar_t* command_line,
+                             LPSECURITY_ATTRIBUTES process_attributes,
+                             LPSECURITY_ATTRIBUTES thread_attributes,
+                             bool inherit_handles,
+                             DWORD creation_flags,
+                             LPVOID environment,
+                             const wchar_t* cwd,
+                             LPSTARTUPINFOW startup_info,
+                             LPPROCESS_INFORMATION process_info,
+                             core::IsolatedSession session,
+                             core::WaitForDebugger wait_for_debugger,
+                             base::TimeDelta timeout) {
 #if 0
   std::wstring cl_data;
   if (ModifyCommandLine(application_name, command_line, cwd, cl_data)) {
@@ -235,8 +226,10 @@ DWORD CreateProcessAndInject(
   // The injector will re-suspend the main thread after its own init if true.
   const bool requested_suspended = (creation_flags & CREATE_SUSPENDED) != 0;
 
-  // Build the environment block: parse from the inherited/caller-supplied
-  // environment and embed the initialization record.
+  // Build the environment block and embed the initialization record.
+  // Always performed — even when injection is skipped — because the child
+  // process reads CS_INJECTOR_INIT_DATA to obtain its session index and
+  // other startup parameters.
   core::EnvBlock<WCHAR> vars;
   LPWCH owned_env;
   absl::Cleanup cleanup = [&owned_env] {
@@ -262,9 +255,30 @@ DWORD CreateProcessAndInject(
     return ERROR_INVALID_PARAMETER;
   }
 
-  // Always create suspended so injection can happen before the entry point
-  // runs.
-  creation_flags |= CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT;
+  // CREATE_UNICODE_ENVIRONMENT is always required because vars.Ptr() is wide.
+  creation_flags |= CREATE_UNICODE_ENVIRONMENT;
+
+  // No injector DLL: launch with the modified environment
+  // (CS_INJECTOR_INIT_DATA is present for the child to read) but without
+  // forcing CREATE_SUSPENDED.
+  if (!injector_dll_name) {
+    LOGI(
+        "CreateProcessAndInject: no injector DLL, launching without injection");
+    const BOOL created =
+        create_process_func(application_name, command_line, process_attributes,
+                            thread_attributes, inherit_handles, creation_flags,
+                            vars.Ptr(), cwd, startup_info, process_info);
+    if (!created) {
+      const DWORD err = GetLastError();
+      LOGE("CreateProcessAndInject: CreateProcess failed, error {}", err);
+      return err;
+    }
+    return ERROR_SUCCESS;
+  }
+
+  // Injection is requested: force CREATE_SUSPENDED so Detours can patch the
+  // import table before any user code executes.
+  creation_flags |= CREATE_SUSPENDED;
 
   const BOOL created =
       create_process_func(application_name, command_line, process_attributes,
@@ -288,24 +302,38 @@ DWORD CreateProcessAndInject(
 
   // Inject the matching DLL: try in-process first, fall back to the
   // out-of-process helper.
-  const std::wstring& injector_path_w = GetInjectorDllPath(is_x86);
-  const std::string injector_path_a = base::ToUtf8(injector_path_w);
-  // DetourUpdateProcessWithDll expects LPCSTR* (non-const pointer), so the
-  // local variable must not be const-qualified.
-  LPCSTR injector_path_c = injector_path_a.c_str();
+  const std::wstring injector_path_w =
+      GetInjectorDllPath(injector_dll_name, is_x86);
+  // If the DLL is absent, warn and fall through to the resume logic below so
+  // the child starts normally (no injection, no kill).
+  bool skip_injection = false;
+  if (!PathFileExistsW(injector_path_w.c_str())) {
+    LOGW(
+        "CreateProcessAndInject: injector DLL not found: {}, launching without "
+        "injection",
+        base::ToUtf8(injector_path_w.c_str()));
+    skip_injection = true;
+  }
 
-  const bool injected = ::DetourUpdateProcessWithDll(process_info->hProcess,
-                                                     &injector_path_c, 1) ||
-                        ::DetourProcessViaHelperW(
-                            process_info->dwProcessId, injector_path_c,
-                            reinterpret_cast<PDETOUR_CREATE_PROCESS_ROUTINEW>(
-                                create_process_func));
-  if (!injected) {
-    LOGE("CreateProcessAndInject: Detours injection failed");
-    if (!KillProcessInfo(process_info)) {
-      LOGE("CreateProcessAndInject: KillProcessInfo also failed");
+  if (!skip_injection) {
+    const std::string injector_path_a = base::ToUtf8(injector_path_w);
+    // DetourUpdateProcessWithDll expects LPCSTR* (non-const pointer), so the
+    // local variable must not be const-qualified.
+    LPCSTR injector_path_c = injector_path_a.c_str();
+
+    const bool injected = ::DetourUpdateProcessWithDll(process_info->hProcess,
+                                                       &injector_path_c, 1) ||
+                          ::DetourProcessViaHelperW(
+                              process_info->dwProcessId, injector_path_c,
+                              reinterpret_cast<PDETOUR_CREATE_PROCESS_ROUTINEW>(
+                                  create_process_func));
+    if (!injected) {
+      LOGE("CreateProcessAndInject: Detours injection failed");
+      if (!KillProcessInfo(process_info)) {
+        LOGE("CreateProcessAndInject: KillProcessInfo also failed");
+      }
+      return ERROR_TIMEOUT;
     }
-    return ERROR_TIMEOUT;
   }
 
   LOGI("Process created: [{}] / [{}]", base::ToUtf8(application_name),
