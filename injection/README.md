@@ -160,26 +160,42 @@ Child process (after DLL is loaded by the Detours import-table patch)
 
 ## Public API
 
+### `CreateProcessAndInjectParams`
+
+All parameters are collected into a single struct with sensible defaults:
+
+```cpp
+struct CreateProcessAndInjectParams {
+  // --- Process creation (mirrors CreateProcessW) ---------------------------
+  const wchar_t*        application_name   = nullptr;
+  wchar_t*              command_line        = nullptr;
+  LPSECURITY_ATTRIBUTES process_attributes = nullptr;
+  LPSECURITY_ATTRIBUTES thread_attributes  = nullptr;
+  bool                  inherit_handles    = false;
+  DWORD                 creation_flags     = 0;      // flags added automatically: see below
+  LPVOID                environment        = nullptr; // nullptr → inherit current env
+  const wchar_t*        cwd               = nullptr; // nullptr → inherit current dir
+  LPSTARTUPINFOW        startup_info       = nullptr; // required, must not be null
+
+  // --- Injection options ---------------------------------------------------
+  CreateProcessW_func   create_process_func  = ::CreateProcessW;
+  const wchar_t*        injector_dll_name   = nullptr; // nullptr → no injection
+  int                   index               = 0;
+  core::IsolatedSession session             = {};
+  core::WaitForDebugger wait_for_debugger   = {};
+  base::TimeDelta       timeout             = {};
+};
+```
+
+`CREATE_UNICODE_ENVIRONMENT` is always OR-ed into `creation_flags` internally
+(the rebuilt env block is always wide).  `CREATE_SUSPENDED` is added only when
+`injector_dll_name` is non-null and the DLL exists on disk.
+
 ### `CreateProcessAndInject`
 
 ```cpp
-NODISCARD DWORD CreateProcessAndInject(
-    CreateProcessW_func   create_process_func,  // may be a hooked CreateProcessW
-    int                   index,                // slot index within the session
-    const wchar_t*        injector_dll_name,    // e.g. L"my_injector" (no suffix)
-    const wchar_t*        application_name,     // passed to CreateProcessW
-    wchar_t*              command_line,         // passed to CreateProcessW
-    LPSECURITY_ATTRIBUTES process_attributes,
-    LPSECURITY_ATTRIBUTES thread_attributes,
-    bool                  inherit_handles,
-    DWORD                 creation_flags,       // CREATE_SUSPENDED added automatically
-    LPVOID                environment,          // nullptr → inherit current env
-    const wchar_t*        cwd,                  // nullptr → inherit current dir
-    LPSTARTUPINFOW        startup_info,
-    LPPROCESS_INFORMATION process_info,         // zeroed on failure
-    core::IsolatedSession session,
-    core::WaitForDebugger wait_for_debugger,
-    base::TimeDelta       timeout);
+NODISCARD DWORD CreateProcessAndInject(const CreateProcessAndInjectParams& params,
+                                       LPPROCESS_INFORMATION process_info);
 ```
 
 **Return values:**
@@ -480,23 +496,22 @@ STARTUPINFOW si = {};
 si.cb = sizeof(si);
 PROCESS_INFORMATION pi = {};
 
-DWORD result = injection::CreateProcessAndInject(
-    ::CreateProcessW,             // standard CreateProcessW (or a hooked variant)
-    /*index*/            0,
-    /*injector_dll*/     L"my_injector",  // loads my_injector_x86.dll or _x64.dll
-    /*app*/              L"C:\\MyApp\\target.exe",
-    /*cmdline*/          nullptr,
-    /*proc_attrs*/       nullptr,
-    /*thread_attrs*/     nullptr,
-    /*inherit_handles*/  false,
-    /*flags*/            0,       // CREATE_SUSPENDED added automatically
-    /*env*/              nullptr, // inherit current environment
-    /*cwd*/              nullptr,
-    /*startup_info*/     &si,
-    /*process_info*/     &pi,
-    /*session*/          core::IsolatedSession{1},
-    /*wait_dbg*/         core::WaitForDebugger::kNo,
-    /*timeout*/          base::TimeDelta::FromMilliseconds(5000));
+injection::CreateProcessAndInjectParams params;
+params.application_name  = L"C:\\MyApp\\target.exe";
+params.startup_info      = &si;
+params.injector_dll_name = L"my_injector"; // → my_injector_x86.dll or _x64.dll
+params.session           = core::IsolatedSession{1};
+params.wait_for_debugger = core::WaitForDebugger::kNo;
+params.timeout           = base::TimeDelta::FromMilliseconds(5000);
+// All other fields keep their defaults:
+//   create_process_func = ::CreateProcessW
+//   command_line        = nullptr
+//   environment         = nullptr  (inherits current env)
+//   cwd                 = nullptr  (inherits current dir)
+//   creation_flags      = 0
+//   index               = 0
+
+DWORD result = injection::CreateProcessAndInject(params, &pi);
 
 if (result != ERROR_SUCCESS) {
     // pi is already zeroed by CreateProcessAndInject on failure
@@ -504,6 +519,19 @@ if (result != ERROR_SUCCESS) {
 }
 // On success: pi.hProcess / pi.hThread are valid and the child is running.
 // The injected DLL has already executed its entry point before reaching here.
+```
+
+### Plain launcher (no injection)
+
+```cpp
+injection::CreateProcessAndInjectParams params;
+params.application_name = L"C:\\MyApp\\game.exe";
+params.startup_info     = &si;
+params.session          = core::IsolatedSession{0};
+// injector_dll_name left as nullptr → CS_INJECTOR_INIT_DATA is still written,
+// but no DLL is injected and CREATE_SUSPENDED is not forced.
+
+DWORD result = injection::CreateProcessAndInject(params, &pi);
 ```
 
 ---

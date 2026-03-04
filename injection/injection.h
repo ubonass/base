@@ -126,75 +126,96 @@ typedef BOOL(__CALLCONV* CreateProcessW_func)(
     LPPROCESS_INFORMATION process_info);
 
 // ---------------------------------------------------------------------------
+// CreateProcessAndInjectParams
+//
+// All parameters for CreateProcessAndInject bundled into a single struct.
+// Fields are grouped into two sections:
+//   • Process creation — mirror the CreateProcessW arguments and are passed
+//     through to the underlying create_process_func call.
+//   • Injection options — control DLL injection and session initialisation.
+//
+// CS_INJECTOR_INIT_DATA is always appended to the child's environment block,
+// even when injector_dll_name is null, so the child can always read its
+// session index and other startup parameters.
+// ---------------------------------------------------------------------------
+struct CreateProcessAndInjectParams {
+  // --- Process creation (mirrors CreateProcessW) ---------------------------
+
+  // Executable path.  May be null when command_line contains the full path.
+  const wchar_t* application_name = nullptr;
+
+  // Command line.  CreateProcessW may modify this buffer in place; the caller
+  // must ensure it is writable (not a string literal).
+  wchar_t* command_line = nullptr;
+
+  LPSECURITY_ATTRIBUTES process_attributes = nullptr;
+  LPSECURITY_ATTRIBUTES thread_attributes = nullptr;
+  bool inherit_handles = false;
+
+  // Process creation flags (e.g. CREATE_NEW_CONSOLE).
+  // CREATE_SUSPENDED and CREATE_UNICODE_ENVIRONMENT are added automatically
+  // when injection is requested; CREATE_UNICODE_ENVIRONMENT is always added.
+  DWORD creation_flags = 0;
+
+  // Environment block for the child.  nullptr → inherit the current process
+  // environment.  CS_INJECTOR_INIT_DATA is appended regardless.
+  LPVOID environment = nullptr;
+
+  // Working directory.  nullptr → inherit the current directory.
+  const wchar_t* cwd = nullptr;
+
+  // Required: must be set to a valid STARTUPINFOW with cb =
+  // sizeof(STARTUPINFOW).
+  LPSTARTUPINFOW startup_info = nullptr;
+
+  // --- Injection options ---------------------------------------------------
+
+  // CreateProcessW-compatible function used to spawn the child.
+  // Defaults to the system ::CreateProcessW.
+  CreateProcessW_func create_process_func = ::CreateProcessW;
+
+  // Name prefix of the injector DLL (without architecture suffix or extension),
+  // e.g. L"my_injector".  The actual file loaded is <prefix>_x86.dll or
+  // <prefix>_x64.dll depending on the child's architecture.
+  // nullptr → no DLL injection; CS_INJECTOR_INIT_DATA is still written.
+  const wchar_t* injector_dll_name = nullptr;
+
+  // Zero-based slot index of this process within its session.
+  int index = 0;
+
+  core::IsolatedSession session = {};
+  core::WaitForDebugger wait_for_debugger = {};
+  base::TimeDelta timeout = {};
+};
+
+// ---------------------------------------------------------------------------
 // CreateProcessAndInject
 //
-// Creates a child process via |create_process_func| and injects the matching
-// architecture injector DLL before the process entry point runs.
+// Creates a child process and, when params.injector_dll_name is set and the
+// DLL is present on disk, injects the architecture-matched DLL before the
+// process entry point runs.
 //
-// The injector DLL filename is constructed from |injector_dll_name| and the
-// detected child architecture:
-//   |injector_dll_name| = L"my_injector"
-//     → child is x86: my_injector_x86.dll
-//     → child is x64: my_injector_x64.dll
-// Both DLL files must reside in the same directory as the host module.
+// CS_INJECTOR_INIT_DATA is always written into the child's environment block
+// so the child can read its session/index parameters regardless of whether
+// injection occurs.
 //
-// The function always passes CREATE_SUSPENDED to the underlying CreateProcess
-// so that injection can occur before any user code executes.  If the original
-// |creation_flags| did not include CREATE_SUSPENDED the main thread is resumed
-// after successful injection.
+// When injection is requested (injector_dll_name != nullptr):
+//   • CREATE_SUSPENDED is added to creation_flags so Detours can patch the
+//     import table before any user code executes.
+//   • The main thread is resumed after injection unless the caller originally
+//     included CREATE_SUSPENDED in creation_flags.
 //
-// Initialization parameters (session, wait_for_debugger, etc.) are embedded
-// in the child's environment block as a hex-encoded struct and consumed by the
-// injected DLL via GetInjectorInitializationData.
+// When injection is skipped (injector_dll_name == nullptr, or DLL not found):
+//   • The child starts normally without CREATE_SUSPENDED being forced.
 //
-// Parameters:
-//   create_process_func - CreateProcessW-compatible function used to spawn the
-//                         child; may be a hooked implementation.
-//   index               - Zero-based slot index of the new process within its
-//                         session.
-//   injector_dll_name   - Name prefix of the injector DLL (without architecture
-//                         suffix or extension), e.g. L"my_injector".
-//                         The actual file loaded is <prefix>_x86.dll or
-//                         <prefix>_x64.dll depending on the child's bitness.
-//   application_name    - Passed directly to CreateProcessW (may be null).
-//   command_line        - Passed directly to CreateProcessW (may be null).
-//   process_attributes  - Security attributes for the process handle, or null.
-//   thread_attributes   - Security attributes for the thread handle, or null.
-//   inherit_handles     - Whether the child inherits open handles.
-//   creation_flags      - Process creation flags (e.g. CREATE_NEW_CONSOLE).
-//                         CREATE_SUSPENDED and CREATE_UNICODE_ENVIRONMENT are
-//                         added automatically.
-//   environment         - Environment block for the child, or null to inherit
-//                         the current process's environment.
-//   cwd                 - Working directory for the child, or null to inherit.
-//   startup_info        - STARTUPINFOW passed to CreateProcessW.
-//   process_info        - Receives the handles and IDs of the new process and
-//                         its primary thread.  On failure the handles are
-//                         closed and the struct is zeroed.
-//   session             - Isolated session the new process belongs to.
-//   wait_for_debugger   - Whether the injected code should stall until a
-//                         debugger attaches.
-//   timeout             - Timeout for the CreateProcess operation conveyed to
-//                         the injector DLL.
+// params.process_info receives the handles and IDs of the new process and its
+// primary thread.  On failure the handles are closed and the struct is zeroed.
 //
 // Returns ERROR_SUCCESS on success, or a Win32 error code on failure.
 // ---------------------------------------------------------------------------
-NODISCARD DWORD CreateProcessAndInject(CreateProcessW_func create_process_func,
-                                       int index,
-                                       const wchar_t* injector_dll_name,
-                                       const wchar_t* application_name,
-                                       wchar_t* command_line,
-                                       LPSECURITY_ATTRIBUTES process_attributes,
-                                       LPSECURITY_ATTRIBUTES thread_attributes,
-                                       bool inherit_handles,
-                                       DWORD creation_flags,
-                                       LPVOID environment,
-                                       const wchar_t* cwd,
-                                       LPSTARTUPINFOW startup_info,
-                                       LPPROCESS_INFORMATION process_info,
-                                       core::IsolatedSession session,
-                                       core::WaitForDebugger wait_for_debugger,
-                                       base::TimeDelta timeout);
+NODISCARD DWORD
+CreateProcessAndInject(const CreateProcessAndInjectParams& params,
+                       LPPROCESS_INFORMATION process_info);
 
 }  // namespace injection
 

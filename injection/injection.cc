@@ -195,43 +195,32 @@ bool KillProcessInfo(LPPROCESS_INFORMATION process_info) {
   return true;
 }
 
-DWORD CreateProcessAndInject(CreateProcessW_func create_process_func,
-                             int index,
-                             const wchar_t* injector_dll_name,
-                             const wchar_t* application_name,
-                             wchar_t* command_line,
-                             LPSECURITY_ATTRIBUTES process_attributes,
-                             LPSECURITY_ATTRIBUTES thread_attributes,
-                             bool inherit_handles,
-                             DWORD creation_flags,
-                             LPVOID environment,
-                             const wchar_t* cwd,
-                             LPSTARTUPINFOW startup_info,
-                             LPPROCESS_INFORMATION process_info,
-                             core::IsolatedSession session,
-                             core::WaitForDebugger wait_for_debugger,
-                             base::TimeDelta timeout) {
+DWORD CreateProcessAndInject(const CreateProcessAndInjectParams& params,
+                             LPPROCESS_INFORMATION process_info) {
 #if 0
   std::wstring cl_data;
-  if (ModifyCommandLine(application_name, command_line, cwd, cl_data)) {
-    command_line = cl_data.data();
+  if (ModifyCommandLine(params.application_name, params.command_line,
+                        params.cwd, cl_data)) {
+    // params.command_line = cl_data.data();  // needs local mutable pointer
   }
 #endif
 
   LOGI("Starting process [{}] args [{}] cwd [{}] session {}",
-       base::ToUtf8(application_name), base::ToUtf8(command_line),
-       base::ToUtf8(cwd), session);
+       base::ToUtf8(params.application_name), base::ToUtf8(params.command_line),
+       base::ToUtf8(params.cwd), params.session);
 
   // Record whether the caller originally requested CREATE_SUSPENDED.
   // The injector will re-suspend the main thread after its own init if true.
-  const bool requested_suspended = (creation_flags & CREATE_SUSPENDED) != 0;
+  const bool requested_suspended =
+      (params.creation_flags & CREATE_SUSPENDED) != 0;
 
   // Build the environment block and embed the initialization record.
   // Always performed — even when injection is skipped — because the child
   // process reads CS_INJECTOR_INIT_DATA to obtain its session index and
   // other startup parameters.
   core::EnvBlock<WCHAR> vars;
-  LPWCH owned_env;
+  LPVOID environment = params.environment;  // local copy: may be reassigned
+  LPWCH owned_env = nullptr;
   absl::Cleanup cleanup = [&owned_env] {
     if (owned_env != nullptr) {
       FreeEnvironmentStringsW(owned_env);
@@ -249,25 +238,27 @@ DWORD CreateProcessAndInject(CreateProcessW_func create_process_func,
     return ERROR_INVALID_PARAMETER;
   }
 
-  if (!CreateInjectorInitializationData(index, requested_suspended, &vars,
-                                        session, wait_for_debugger, timeout)) {
+  if (!CreateInjectorInitializationData(
+          params.index, requested_suspended, &vars, params.session,
+          params.wait_for_debugger, params.timeout)) {
     LOGE("CreateProcessAndInject: CreateInjectorInitializationData failed");
     return ERROR_INVALID_PARAMETER;
   }
 
   // CREATE_UNICODE_ENVIRONMENT is always required because vars.Ptr() is wide.
-  creation_flags |= CREATE_UNICODE_ENVIRONMENT;
+  // Local copy so we can append flags without mutating params.
+  DWORD creation_flags = params.creation_flags | CREATE_UNICODE_ENVIRONMENT;
 
   // No injector DLL: launch with the modified environment
   // (CS_INJECTOR_INIT_DATA is present for the child to read) but without
   // forcing CREATE_SUSPENDED.
-  if (!injector_dll_name) {
+  if (!params.injector_dll_name) {
     LOGI(
         "CreateProcessAndInject: no injector DLL, launching without injection");
-    const BOOL created =
-        create_process_func(application_name, command_line, process_attributes,
-                            thread_attributes, inherit_handles, creation_flags,
-                            vars.Ptr(), cwd, startup_info, process_info);
+    const BOOL created = params.create_process_func(
+        params.application_name, params.command_line, params.process_attributes,
+        params.thread_attributes, params.inherit_handles, creation_flags,
+        vars.Ptr(), params.cwd, params.startup_info, process_info);
     if (!created) {
       const DWORD err = GetLastError();
       LOGE("CreateProcessAndInject: CreateProcess failed, error {}", err);
@@ -280,10 +271,10 @@ DWORD CreateProcessAndInject(CreateProcessW_func create_process_func,
   // import table before any user code executes.
   creation_flags |= CREATE_SUSPENDED;
 
-  const BOOL created =
-      create_process_func(application_name, command_line, process_attributes,
-                          thread_attributes, inherit_handles, creation_flags,
-                          vars.Ptr(), cwd, startup_info, process_info);
+  const BOOL created = params.create_process_func(
+      params.application_name, params.command_line, params.process_attributes,
+      params.thread_attributes, params.inherit_handles, creation_flags,
+      vars.Ptr(), params.cwd, params.startup_info, process_info);
   if (!created) {
     const DWORD err = GetLastError();
     LOGE("CreateProcessAndInject: CreateProcess failed, error {}", err);
@@ -303,7 +294,7 @@ DWORD CreateProcessAndInject(CreateProcessW_func create_process_func,
   // Inject the matching DLL: try in-process first, fall back to the
   // out-of-process helper.
   const std::wstring injector_path_w =
-      GetInjectorDllPath(injector_dll_name, is_x86);
+      GetInjectorDllPath(params.injector_dll_name, is_x86);
   // If the DLL is absent, warn and fall through to the resume logic below so
   // the child starts normally (no injection, no kill).
   bool skip_injection = false;
@@ -326,7 +317,7 @@ DWORD CreateProcessAndInject(CreateProcessW_func create_process_func,
                           ::DetourProcessViaHelperW(
                               process_info->dwProcessId, injector_path_c,
                               reinterpret_cast<PDETOUR_CREATE_PROCESS_ROUTINEW>(
-                                  create_process_func));
+                                  params.create_process_func));
     if (!injected) {
       LOGE("CreateProcessAndInject: Detours injection failed");
       if (!KillProcessInfo(process_info)) {
@@ -336,8 +327,8 @@ DWORD CreateProcessAndInject(CreateProcessW_func create_process_func,
     }
   }
 
-  LOGI("Process created: [{}] / [{}]", base::ToUtf8(application_name),
-       base::ToUtf8(command_line));
+  LOGI("Process created: [{}] / [{}]", base::ToUtf8(params.application_name),
+       base::ToUtf8(params.command_line));
 
   if (!requested_suspended) {
     const DWORD resume_ret = ::ResumeThread(process_info->hThread);
