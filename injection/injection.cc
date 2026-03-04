@@ -1,0 +1,350 @@
+﻿#include "injection.h"
+
+#include <shellapi.h>
+#include <shlwapi.h>
+#include <windows.h>
+
+#include <cstring>
+#include <string>
+
+// Detours provides DetourUpdateProcessWithDll and DetourProcessViaHelperW.
+#include <detours.h>
+
+#include "absl/cleanup/cleanup.h"
+#include "absl/synchronization/mutex.h"
+#include "base/checks.h"
+#include "base/hex_helper.h"
+#include "base/string_utils.h"
+
+namespace injection {
+
+namespace {
+
+// ---------------------------------------------------------------------------
+// Internal utilities
+// ---------------------------------------------------------------------------
+
+// Returns the folder that contains the calling module (DLL or EXE),
+// always with a trailing backslash.
+std::wstring GetCallingModuleFolder() {
+  HMODULE mod = nullptr;
+  GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                         GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                     reinterpret_cast<LPCWSTR>(&GetCallingModuleFolder), &mod);
+  wchar_t path[MAX_PATH] = {};
+  GetModuleFileNameW(mod, path, MAX_PATH);
+  PathRemoveFileSpecW(path);
+  std::wstring folder(path);
+  if (!folder.empty() && folder.back() != L'\\') {
+    folder += L'\\';
+  }
+  return folder;
+}
+
+// Returns the full path to the injector DLL for the requested architecture.
+// The result is computed once on first use and cached thereafter.
+const std::wstring& GetInjectorDllPath(bool is_x86) {
+  auto build_path = [](const wchar_t* dll_name) -> std::wstring {
+    std::wstring path = GetCallingModuleFolder();
+    path += dll_name;
+    if (!PathFileExistsW(path.c_str())) {
+      LOGE("Injector DLL not found: {}", base::ToUtf8(path.c_str()));
+    }
+    return path;
+  };
+  if (is_x86) {
+    static const std::wstring k_path_x86 = build_path(L"gi_injector_x86.dll");
+    return k_path_x86;
+  }
+  static const std::wstring k_path_x64 = build_path(L"gi_injector_x64.dll");
+  return k_path_x64;
+}
+
+// ---------------------------------------------------------------------------
+// CEF command-line patching (disabled: IsCefApp always returns false)
+// ---------------------------------------------------------------------------
+
+bool IsCefApp(const std::wstring& /*dir*/) {
+  return false;
+}
+
+bool NeedUpdateCommandLine(const wchar_t* dir,
+                           wchar_t* command_line,
+                           std::wstring& cl_data) {
+  if (!IsCefApp(dir)) {
+    return false;
+  }
+  LOGI("Cef app detected");
+  cl_data = command_line;
+  cl_data += L" --in-process-gpu";
+  return true;
+}
+
+// Extracts a working-directory string from the available hints and, if the
+// target is a CEF app, appends --in-process-gpu to |cl_data|.
+// Returns true when |cl_data| should replace |command_line|.
+bool ModifyCommandLine(const wchar_t* application_name,
+                       wchar_t* command_line,
+                       const wchar_t* cwd,
+                       std::wstring& cl_data) {
+  if (!command_line) {
+    return false;
+  }
+
+  // Preferred: use the caller-supplied working directory directly.
+  if (cwd) {
+    return NeedUpdateCommandLine(cwd, command_line, cl_data);
+  }
+
+  // Strips the filename component from |src| into |dir|.
+  // Returns false if the path contained no backslash (nothing to strip).
+  auto strip_dir = [](const wchar_t* src, std::wstring& dir) -> bool {
+    dir = src;
+    const BOOL removed = PathRemoveFileSpecW(dir.data());
+    dir.resize(wcslen(dir.data()));  // resync size after in-place edit
+    return removed == TRUE;
+  };
+
+  // Second choice: derive the directory from the application name.
+  if (application_name) {
+    std::wstring dir;
+    if (!strip_dir(application_name, dir)) {
+      return false;
+    }
+    return NeedUpdateCommandLine(dir.c_str(), command_line, cl_data);
+  }
+
+  // Last resort: parse the command line to extract argv[0].
+  int argc = 0;
+  LPWSTR* argv = CommandLineToArgvW(command_line, &argc);
+  if (argc == 0 || !argv) {
+    return false;
+  }
+  std::wstring dir;
+  const bool ok = strip_dir(argv[0], dir);
+  LocalFree(argv);
+  if (!ok) {
+    return false;
+  }
+  return NeedUpdateCommandLine(dir.c_str(), command_line, cl_data);
+}
+
+}  // namespace
+
+// ---------------------------------------------------------------------------
+// Public API
+// ---------------------------------------------------------------------------
+
+BOOL CreateInjectorInitializationData(
+    int index,
+    bool suspend_after_init,
+    Common::Env::Vars<WCHAR>* vars,
+    Common::Sessions::IsolatedSession session,
+    Common::Sessions::WaitForDebugger wait_for_debugger,
+    base::TimeDelta create_process_timeout) {
+  if (!vars) {
+    LOGE("CreateInjectorInitializationData: vars is nullptr");
+    return FALSE;
+  }
+
+  InjectorInitializationData data;
+  data.index = static_cast<int16_t>(index);
+  data.isolated_session = static_cast<int32_t>(session);
+  data.wait_for_debugger = static_cast<uint8_t>(wait_for_debugger);
+  data.suspend_after_init = static_cast<uint8_t>(suspend_after_init);
+  data.create_process_timeout =
+      static_cast<int32_t>(create_process_timeout.ms());
+
+  // base::BytesToHexString returns a narrow string; Vars<WCHAR>::Set expects
+  // a wide string. Hex chars are all ASCII so widening is safe.
+  const std::string hex_a = base::BytesToHexString(
+      std::string_view(reinterpret_cast<const char*>(&data), sizeof(data)));
+  const std::wstring hex_w(hex_a.begin(), hex_a.end());
+
+  if (!vars->Set(L"CS_INJECTOR_INIT_DATA", hex_w)) {
+    LOGE("CreateInjectorInitializationData: Set CS_INJECTOR_INIT_DATA failed");
+    return FALSE;
+  }
+  return TRUE;
+}
+
+BOOL GetInjectorInitializationData(InjectorInitializationData* data) {
+  R_ECHECK((data != nullptr), false)
+      << "getInjectorInitializationData param data is nullptr";
+
+  LPWCH env_block = GetEnvironmentStringsW();
+  absl::Cleanup cleanup = [&env_block] {
+    if (env_block != nullptr) {
+      FreeEnvironmentStringsW(env_block);
+    }
+  };
+
+  auto err = GetLastError();
+  R_ECHECK((env_block != nullptr), false)
+      << "GetEnvironmentStringsW failed; last err " << err;
+
+  Common::Env::Vars<WCHAR> vars;
+  const bool parsed = vars.Parse(env_block);
+  R_ECHECK(parsed, false) << "GetInjectorInitializationData: Parse env failed";
+
+  const auto hex = vars.Get(L"CS_INJECTOR_INIT_DATA");
+  R_ECHECK(hex, false)
+      << "GetInjectorInitializationData: CS_INJECTOR_INIT_DATA not found";
+
+  // Vars<WCHAR>::Get returns a wide string; convert to narrow UTF-8 for
+  // base::HexStringToBytes. Hex chars are all ASCII so the result is identical.
+  const std::string hex_a = base::ToUtf8(*hex);
+  const auto bytes = base::HexStringToBytes(hex_a);
+
+  bool contidion = bytes && bytes->size() == sizeof(*data);
+  R_ECHECK(contidion, false)
+      << "GetInjectorInitializationData: hex decode failed";
+
+  std::memcpy(data, bytes->data(), sizeof(*data));
+  return TRUE;
+}
+
+bool KillProcessInfo(LPPROCESS_INFORMATION process_info) {
+  constexpr DWORD k_expected_exit_code = static_cast<DWORD>(-499);
+
+  ::TerminateProcess(process_info->hProcess, k_expected_exit_code);
+  ::WaitForSingleObject(process_info->hProcess, 500);
+
+  DWORD exit_code = 0;
+  ::GetExitCodeProcess(process_info->hProcess, &exit_code);
+  const DWORD pid = process_info->dwProcessId;
+
+  ::CloseHandle(process_info->hThread);
+  ::CloseHandle(process_info->hProcess);
+  ::memset(process_info, 0, sizeof(*process_info));
+
+  R_ECHECK(exit_code == k_expected_exit_code, false)
+      << "KillProcessInfo: process " << pid << " exited with unexpected code "
+      << exit_code;
+
+  return true;
+}
+
+DWORD CreateProcessAndInject(
+    CreateProcessW_func create_process_func,
+    int index,
+    const wchar_t* application_name,
+    wchar_t* command_line,
+    LPSECURITY_ATTRIBUTES process_attributes,
+    LPSECURITY_ATTRIBUTES thread_attributes,
+    bool inherit_handles,
+    DWORD creation_flags,
+    LPVOID environment,
+    const wchar_t* cwd,
+    LPSTARTUPINFOW startup_info,
+    LPPROCESS_INFORMATION process_info,
+    Common::Sessions::IsolatedSession session,
+    Common::Sessions::WaitForDebugger wait_for_debugger,
+    base::TimeDelta timeout) {
+#if 0
+  std::wstring cl_data;
+  if (ModifyCommandLine(application_name, command_line, cwd, cl_data)) {
+    command_line = cl_data.data();
+  }
+#endif
+
+  LOGI("Starting process [{}] args [{}] cwd [{}] session {}",
+       base::ToUtf8(application_name), base::ToUtf8(command_line),
+       base::ToUtf8(cwd), session);
+
+  // Record whether the caller originally requested CREATE_SUSPENDED.
+  // The injector will re-suspend the main thread after its own init if true.
+  const bool requested_suspended = (creation_flags & CREATE_SUSPENDED) != 0;
+
+  // Build the environment block: parse from the inherited/caller-supplied
+  // environment and embed the initialization record.
+  Common::Env::Vars<WCHAR> vars;
+  LPWCH owned_env;
+  absl::Cleanup cleanup = [&owned_env] {
+    if (owned_env != nullptr) {
+      FreeEnvironmentStringsW(owned_env);
+    }
+  };
+
+  if (!environment) {
+    owned_env = GetEnvironmentStringsW();
+    environment = owned_env;
+  }
+
+  const bool parse_ok = vars.Parse(environment);
+  if (!parse_ok) {
+    LOGE("CreateProcessAndInject: parse environment failed");
+    return ERROR_INVALID_PARAMETER;
+  }
+
+  if (!CreateInjectorInitializationData(index, requested_suspended, &vars,
+                                        session, wait_for_debugger, timeout)) {
+    LOGE("CreateProcessAndInject: CreateInjectorInitializationData failed");
+    return ERROR_INVALID_PARAMETER;
+  }
+
+  // Always create suspended so injection can happen before the entry point
+  // runs.
+  creation_flags |= CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT;
+
+  const BOOL created =
+      create_process_func(application_name, command_line, process_attributes,
+                          thread_attributes, inherit_handles, creation_flags,
+                          vars.Ptr(), cwd, startup_info, process_info);
+  if (!created) {
+    const DWORD err = GetLastError();
+    LOGE("CreateProcessAndInject: CreateProcess failed, error {}", err);
+    return err;
+  }
+
+  // Detect the child's architecture to select the correct injector DLL.
+  USHORT process_machine = IMAGE_FILE_MACHINE_UNKNOWN;
+  if (!::IsWow64Process2(process_info->hProcess, &process_machine, nullptr)) {
+    const DWORD err = GetLastError();
+    LOGE("CreateProcessAndInject: IsWow64Process2 failed, error {}", err);
+    KillProcessInfo(process_info);
+    return err;
+  }
+  const bool is_x86 = (process_machine == IMAGE_FILE_MACHINE_I386);
+
+  // Inject the matching DLL: try in-process first, fall back to the
+  // out-of-process helper.
+  const std::wstring& injector_path_w = GetInjectorDllPath(is_x86);
+  const std::string injector_path_a = base::ToUtf8(injector_path_w);
+  // DetourUpdateProcessWithDll expects LPCSTR* (non-const pointer), so the
+  // local variable must not be const-qualified.
+  LPCSTR injector_path_c = injector_path_a.c_str();
+
+  const bool injected = ::DetourUpdateProcessWithDll(process_info->hProcess,
+                                                     &injector_path_c, 1) ||
+                        ::DetourProcessViaHelperW(
+                            process_info->dwProcessId, injector_path_c,
+                            reinterpret_cast<PDETOUR_CREATE_PROCESS_ROUTINEW>(
+                                create_process_func));
+  if (!injected) {
+    LOGE("CreateProcessAndInject: Detours injection failed");
+    if (!KillProcessInfo(process_info)) {
+      LOGE("CreateProcessAndInject: KillProcessInfo also failed");
+    }
+    return ERROR_TIMEOUT;
+  }
+
+  LOGI("Process created: [{}] / [{}]", base::ToUtf8(application_name),
+       base::ToUtf8(command_line));
+
+  if (!requested_suspended) {
+    const DWORD resume_ret = ::ResumeThread(process_info->hThread);
+    if (resume_ret == static_cast<DWORD>(-1)) {
+      const DWORD err = GetLastError();
+      LOGE("CreateProcessAndInject: ResumeThread failed, error {}", err);
+      if (!KillProcessInfo(process_info)) {
+        LOGE("CreateProcessAndInject: KillProcessInfo also failed");
+      }
+      return err;
+    }
+  }
+
+  return ERROR_SUCCESS;
+}
+
+}  // namespace injection

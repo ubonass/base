@@ -48,6 +48,8 @@ if(WIN32)
   set(HOOKING_ZYDIS_EXTERNAL ON)
   set(HOOKING_DETOURS_EXTERNAL ON)
   add_subdirectory(hooking)
+  add_subdirectory(common)
+  add_subdirectory(injection)
 endif()
 
 # ============================================================

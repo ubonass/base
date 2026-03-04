@@ -62,7 +62,7 @@ add_library(${PROJECT_NAME} STATIC
   hooking_core.cc
 )
 
-# Public headers are in this directory; consumers only need to include "hooking_core.h".
+# Public headers are in this directory; consumers only need to include "hooking.h".
 target_include_directories(${PROJECT_NAME} PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 
 target_link_libraries(${PROJECT_NAME}
