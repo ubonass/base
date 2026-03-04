@@ -8,6 +8,7 @@
 
 #include "base/logging.h"
 #include "base/mutex.h"
+#include "base/checks.h"
 
 namespace core {
 

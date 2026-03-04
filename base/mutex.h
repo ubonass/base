@@ -24,7 +24,7 @@ class MutexImpl final {
   void Unlock() { mutex_.Unlock(); }
 
   void ReaderLock() { mutex_.ReaderLock(); }
-  ABSL_MUST_USE_RESULT bool TryReaderLock() { return mutex_.TryReaderLock(); }
+  ABSL_MUST_USE_RESULT bool TryReaderLock() { return mutex_.ReaderTryLock(); }
   void AssertReaderHeld() const {
 #if DCHECK_IS_ON
     mutex_.AssertReaderHeld();
