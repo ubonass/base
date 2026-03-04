@@ -64,4 +64,14 @@ void logTrace(fmt::format_string<Args...> fmt_str, Args&&... args) {
 }
 }  // namespace base
 
+// ---------------------------------------------------------------------------
+// Convenience macros — thin wrappers around the typed log functions above.
+// Usage: LOGE("load failed, error {}", GetLastError());
+// ---------------------------------------------------------------------------
+#define LOGT(...) base::logTrace(__VA_ARGS__)
+#define LOGD(...) base::logDebug(__VA_ARGS__)
+#define LOGI(...) base::logInfo(__VA_ARGS__)
+#define LOGW(...) base::logWarning(__VA_ARGS__)
+#define LOGE(...) base::logError(__VA_ARGS__)
+
 #endif  // BASE_LOGGING_H

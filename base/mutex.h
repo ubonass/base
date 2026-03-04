@@ -23,6 +23,15 @@ class MutexImpl final {
   }
   void Unlock() { mutex_.Unlock(); }
 
+  void ReaderLock() { mutex_.ReaderLock(); }
+  ABSL_MUST_USE_RESULT bool TryReaderLock() { return mutex_.TryReaderLock(); }
+  void AssertReaderHeld() const {
+#if DCHECK_IS_ON
+    mutex_.AssertReaderHeld();
+#endif
+  }
+  void ReaderUnlock() { mutex_.ReaderUnlock(); }
+
  private:
   absl::Mutex mutex_;
 };
@@ -43,11 +52,16 @@ class Mutex final {
   void AssertHeld() const { impl_.AssertHeld(); }
   void Unlock() { impl_.Unlock(); }
 
+  void ReaderLock() { impl_.ReaderLock(); }
+  ABSL_MUST_USE_RESULT bool TryReaderLock() { return impl_.TryReaderLock(); }
+  void AssertReaderHeld() const { impl_.AssertReaderHeld(); }
+  void ReaderUnlock() { impl_.ReaderUnlock(); }
+
  private:
   MutexImpl impl_;
 };
 
-// MutexLock, for serializing execution through a scope.
+// MutexLock acquires exclusive (write) access for the duration of a scope.
 class MutexLock final {
  public:
   MutexLock(const MutexLock&) = delete;
@@ -55,6 +69,23 @@ class MutexLock final {
 
   explicit MutexLock(Mutex* mutex) : mutex_(mutex) { mutex->Lock(); }
   ~MutexLock() { mutex_->Unlock(); }
+
+ private:
+  Mutex* mutex_;
+};
+
+// ReaderMutexLock acquires shared (read) access for the duration of a scope.
+// Multiple threads may hold a ReaderMutexLock simultaneously; no thread may
+// hold a MutexLock at the same time.
+class ReaderMutexLock final {
+ public:
+  ReaderMutexLock(const ReaderMutexLock&) = delete;
+  ReaderMutexLock& operator=(const ReaderMutexLock&) = delete;
+
+  explicit ReaderMutexLock(Mutex* mutex) : mutex_(mutex) {
+    mutex->ReaderLock();
+  }
+  ~ReaderMutexLock() { mutex_->ReaderUnlock(); }
 
  private:
   Mutex* mutex_;

@@ -69,6 +69,8 @@ add_library(${PROJECT_NAME} STATIC
   time_utils.cc
   units/time_delta.cc
   units/timestamp.cc
+  hex_helper.cc
+  string_utils.cc
   task_queue/task_queue_base.cc
   task_queue/task_queue_stdlib.cc
   task_queue/task_queue_factory.cc
@@ -94,7 +96,8 @@ target_include_directories(${PROJECT_NAME} PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(${PROJECT_NAME}
   PUBLIC
     fmt::fmt               # logging.h: format_string / format (public API)
-    absl::strings          # checks.h: string_view, StrCat, HasAbslStringify
+    absl::strings          # checks.h: string_view, StrCat, HasAbslStringify; hex_helper.cc: escaping
+    absl::span             # hex_helper.h: absl::Span<const uint8_t>
     absl::str_format       # units/time_delta.cc: absl::StrFormat
     absl::base             # mutex.h: ABSL_MUST_USE_RESULT (absl/base/attributes.h)
     absl::synchronization  # mutex.h: absl::Mutex
