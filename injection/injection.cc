@@ -1,4 +1,4 @@
-﻿#include "injection.h"
+#include "injection.h"
 
 #include <shellapi.h>
 #include <shlwapi.h>
@@ -11,41 +11,20 @@
 #include <detours.h>
 
 #include "absl/cleanup/cleanup.h"
-#include "absl/synchronization/mutex.h"
 #include "base/checks.h"
 #include "base/hex_helper.h"
 #include "base/string_utils.h"
+#include "core/utility.h"
 
 namespace injection {
 
 namespace {
 
-// ---------------------------------------------------------------------------
-// Internal utilities
-// ---------------------------------------------------------------------------
-
-// Returns the folder that contains the calling module (DLL or EXE),
-// always with a trailing backslash.
-std::wstring GetCallingModuleFolder() {
-  HMODULE mod = nullptr;
-  GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                         GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                     reinterpret_cast<LPCWSTR>(&GetCallingModuleFolder), &mod);
-  wchar_t path[MAX_PATH] = {};
-  GetModuleFileNameW(mod, path, MAX_PATH);
-  PathRemoveFileSpecW(path);
-  std::wstring folder(path);
-  if (!folder.empty() && folder.back() != L'\\') {
-    folder += L'\\';
-  }
-  return folder;
-}
-
 // Returns the full path to the injector DLL for the requested architecture.
 // The result is computed once on first use and cached thereafter.
 const std::wstring& GetInjectorDllPath(bool is_x86) {
   auto build_path = [](const wchar_t* dll_name) -> std::wstring {
-    std::wstring path = GetCallingModuleFolder();
+    std::wstring path = std::wstring(core::GetCurrentModuleFolder());
     path += dll_name;
     if (!PathFileExistsW(path.c_str())) {
       LOGE("Injector DLL not found: {}", base::ToUtf8(path.c_str()));
@@ -138,9 +117,9 @@ bool ModifyCommandLine(const wchar_t* application_name,
 BOOL CreateInjectorInitializationData(
     int index,
     bool suspend_after_init,
-    Common::Env::Vars<WCHAR>* vars,
-    Common::Sessions::IsolatedSession session,
-    Common::Sessions::WaitForDebugger wait_for_debugger,
+    core::EnvBlock<WCHAR>* vars,
+    core::IsolatedSession session,
+    core::WaitForDebugger wait_for_debugger,
     base::TimeDelta create_process_timeout) {
   if (!vars) {
     LOGE("CreateInjectorInitializationData: vars is nullptr");
@@ -155,8 +134,8 @@ BOOL CreateInjectorInitializationData(
   data.create_process_timeout =
       static_cast<int32_t>(create_process_timeout.ms());
 
-  // base::BytesToHexString returns a narrow string; Vars<WCHAR>::Set expects
-  // a wide string. Hex chars are all ASCII so widening is safe.
+  // base::BytesToHexString returns a narrow string; EnvBlock<WCHAR>::Set
+  // expects a wide string. Hex chars are all ASCII so widening is safe.
   const std::string hex_a = base::BytesToHexString(
       std::string_view(reinterpret_cast<const char*>(&data), sizeof(data)));
   const std::wstring hex_w(hex_a.begin(), hex_a.end());
@@ -183,7 +162,7 @@ BOOL GetInjectorInitializationData(InjectorInitializationData* data) {
   R_ECHECK((env_block != nullptr), false)
       << "GetEnvironmentStringsW failed; last err " << err;
 
-  Common::Env::Vars<WCHAR> vars;
+  core::EnvBlock<WCHAR> vars;
   const bool parsed = vars.Parse(env_block);
   R_ECHECK(parsed, false) << "GetInjectorInitializationData: Parse env failed";
 
@@ -191,7 +170,7 @@ BOOL GetInjectorInitializationData(InjectorInitializationData* data) {
   R_ECHECK(hex, false)
       << "GetInjectorInitializationData: CS_INJECTOR_INIT_DATA not found";
 
-  // Vars<WCHAR>::Get returns a wide string; convert to narrow UTF-8 for
+  // EnvBlock<WCHAR>::Get returns a wide string; convert to narrow for
   // base::HexStringToBytes. Hex chars are all ASCII so the result is identical.
   const std::string hex_a = base::ToUtf8(*hex);
   const auto bytes = base::HexStringToBytes(hex_a);
@@ -238,8 +217,8 @@ DWORD CreateProcessAndInject(
     const wchar_t* cwd,
     LPSTARTUPINFOW startup_info,
     LPPROCESS_INFORMATION process_info,
-    Common::Sessions::IsolatedSession session,
-    Common::Sessions::WaitForDebugger wait_for_debugger,
+    core::IsolatedSession session,
+    core::WaitForDebugger wait_for_debugger,
     base::TimeDelta timeout) {
 #if 0
   std::wstring cl_data;
@@ -258,7 +237,7 @@ DWORD CreateProcessAndInject(
 
   // Build the environment block: parse from the inherited/caller-supplied
   // environment and embed the initialization record.
-  Common::Env::Vars<WCHAR> vars;
+  core::EnvBlock<WCHAR> vars;
   LPWCH owned_env;
   absl::Cleanup cleanup = [&owned_env] {
     if (owned_env != nullptr) {

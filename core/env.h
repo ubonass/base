@@ -1,5 +1,5 @@
-﻿#ifndef COMMON_ENV_H
-#define COMMON_ENV_H
+#ifndef CORE_ENV_H
+#define CORE_ENV_H
 
 #include <optional>
 #include <string>
@@ -9,22 +9,10 @@
 #include "absl/container/flat_hash_map.h"
 #include "base/logging.h"
 
-namespace Common::Env {
+namespace core {
 
 // ---------------------------------------------------------------------------
-// System / application queries
-// ---------------------------------------------------------------------------
-
-int GetCurrentProcessSystemDpi();
-
-long long GetCurrentModuleProductVersionNumber();
-
-std::string GetCurrentModuleProductVersionString();
-
-std::wstring_view GetCurrentModuleFolder();
-
-// ---------------------------------------------------------------------------
-// Vars<CharT> – Windows environment-block manager
+// EnvBlock<CharT> – Windows environment-block manager
 //
 // A Windows environment block is a contiguous memory region of the form:
 //
@@ -36,13 +24,13 @@ std::wstring_view GetCurrentModuleFolder();
 //   • KV pairs  – ordinary KEY=VALUE strings.
 //
 // Usage:
-//   Vars<WCHAR> vars;
-//   vars.Parse(inherited_env_ptr);    // import an existing block
-//   vars.Set(L"MY_VAR", L"hello");    // add / override a variable
-//   CreateProcessW(..., vars.Ptr());  // pass the rebuilt block
+//   core::EnvBlock<WCHAR> env;
+//   env.Parse(inherited_env_ptr);    // import an existing block
+//   env.Set(L"MY_VAR", L"hello");    // add / override a variable
+//   CreateProcessW(..., env.Ptr());  // pass the rebuilt block
 // ---------------------------------------------------------------------------
 template <typename CharT>
-class Vars {
+class EnvBlock {
  public:
   using String = std::basic_string<CharT>;
   using StringView = std::basic_string_view<CharT>;
@@ -53,14 +41,14 @@ class Vars {
     absl::flat_hash_map<String, String> kvs;
   };
 
-  Vars() = default;
-  ~Vars() = default;
+  EnvBlock() = default;
+  ~EnvBlock() = default;
 
   // Non-copyable (the block is an opaque byte region); movable.
-  Vars(const Vars&) = delete;
-  Vars& operator=(const Vars&) = delete;
-  Vars(Vars&&) noexcept = default;
-  Vars& operator=(Vars&&) noexcept = default;
+  EnvBlock(const EnvBlock&) = delete;
+  EnvBlock& operator=(const EnvBlock&) = delete;
+  EnvBlock(EnvBlock&&) noexcept = default;
+  EnvBlock& operator=(EnvBlock&&) noexcept = default;
 
   // Parse a Windows-style environment block.
   // nullptr is treated as an empty block: state is cleared and true is
@@ -104,7 +92,7 @@ class Vars {
 // ---------------------------------------------------------------------------
 
 template <typename CharT>
-bool Vars<CharT>::Parse(void* env) {
+bool EnvBlock<CharT>::Parse(void* env) {
   // Mirror old behavior: nullptr is a no-op that preserves existing state.
   if (env == nullptr) {
     return true;
@@ -112,7 +100,7 @@ bool Vars<CharT>::Parse(void* env) {
 
   const std::vector<String> entries = SplitBlock(env);
   if (entries.empty()) {
-    LOGW("Vars::Parse: no entries found in env block");
+    LOGW("EnvBlock::Parse: no entries found in env block");
     return false;
   }
 
@@ -131,7 +119,8 @@ bool Vars<CharT>::Parse(void* env) {
       const auto eq = entry.find(CharT('='));
       if (eq == String::npos) {
         LOGW(
-            "Vars::Parse: entry has no '=' separator, stored with empty value");
+            "EnvBlock::Parse: entry has no '=' separator, stored with empty "
+            "value");
         kvs_.emplace(entry, String{});
       } else {
         kvs_.insert_or_assign(entry.substr(0, eq), entry.substr(eq + 1));
@@ -143,12 +132,12 @@ bool Vars<CharT>::Parse(void* env) {
 }
 
 template <typename CharT>
-auto Vars<CharT>::All() const -> Snapshot {
+auto EnvBlock<CharT>::All() const -> Snapshot {
   return {specials_, kvs_};
 }
 
 template <typename CharT>
-std::optional<typename Vars<CharT>::String> Vars<CharT>::Get(
+std::optional<typename EnvBlock<CharT>::String> EnvBlock<CharT>::Get(
     StringView key) const {
   if (key.empty()) {
     return std::nullopt;
@@ -161,9 +150,9 @@ std::optional<typename Vars<CharT>::String> Vars<CharT>::Get(
 }
 
 template <typename CharT>
-bool Vars<CharT>::AddSpecial(StringView special) {
+bool EnvBlock<CharT>::AddSpecial(StringView special) {
   if (special.empty()) {
-    LOGW("Vars::AddSpecial: empty entry ignored");
+    LOGW("EnvBlock::AddSpecial: empty entry ignored");
     return false;
   }
   String s(special);
@@ -175,9 +164,9 @@ bool Vars<CharT>::AddSpecial(StringView special) {
 }
 
 template <typename CharT>
-bool Vars<CharT>::Set(StringView key, StringView value) {
+bool EnvBlock<CharT>::Set(StringView key, StringView value) {
   if (key.empty()) {
-    LOGW("Vars::Set: empty key ignored");
+    LOGW("EnvBlock::Set: empty key ignored");
     return false;
   }
   kvs_.insert_or_assign(String(key), String(value));
@@ -186,7 +175,7 @@ bool Vars<CharT>::Set(StringView key, StringView value) {
 }
 
 template <typename CharT>
-CharT* Vars<CharT>::Ptr() {
+CharT* EnvBlock<CharT>::Ptr() {
   if (dirty_) {
     RebuildBlock();
   }
@@ -198,7 +187,8 @@ CharT* Vars<CharT>::Ptr() {
 // ---------------------------------------------------------------------------
 
 template <typename CharT>
-std::vector<typename Vars<CharT>::String> Vars<CharT>::SplitBlock(void* env) {
+std::vector<typename EnvBlock<CharT>::String> EnvBlock<CharT>::SplitBlock(
+    void* env) {
   std::vector<String> entries;
   const CharT* p = static_cast<const CharT*>(env);
   while (*p != CharT('\0')) {
@@ -213,7 +203,7 @@ std::vector<typename Vars<CharT>::String> Vars<CharT>::SplitBlock(void* env) {
 }
 
 template <typename CharT>
-void Vars<CharT>::RebuildBlock() {
+void EnvBlock<CharT>::RebuildBlock() {
   block_.clear();
 
   auto append = [&](const String& s) {
@@ -240,6 +230,6 @@ void Vars<CharT>::RebuildBlock() {
   dirty_ = false;
 }
 
-}  // namespace Common::Env
+}  // namespace core
 
-#endif
+#endif  // CORE_ENV_H

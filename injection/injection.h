@@ -7,8 +7,8 @@
 
 #include "base/macros.h"
 #include "base/units/time_delta.h"
-#include "common/env.h"
-#include "common/sessions.h"
+#include "core/env.h"
+#include "core/session.h"
 
 namespace injection {
 
@@ -70,9 +70,9 @@ static_assert(sizeof(InjectorInitializationData) == 12,
 NODISCARD BOOL CreateInjectorInitializationData(
     int index,
     bool suspend_after_init,
-    Common::Env::Vars<WCHAR>* vars,
-    Common::Sessions::IsolatedSession session,
-    Common::Sessions::WaitForDebugger wait_for_debugger,
+    core::EnvBlock<WCHAR>* vars,
+    core::IsolatedSession session,
+    core::WaitForDebugger wait_for_debugger,
     base::TimeDelta create_process_timeout);
 
 // ---------------------------------------------------------------------------
@@ -182,8 +182,8 @@ CreateProcessAndInject(CreateProcessW_func create_process_func,
                        const wchar_t* cwd,
                        LPSTARTUPINFOW startup_info,
                        LPPROCESS_INFORMATION process_info,
-                       Common::Sessions::IsolatedSession session,
-                       Common::Sessions::WaitForDebugger wait_for_debugger,
+                       core::IsolatedSession session,
+                       core::WaitForDebugger wait_for_debugger,
                        base::TimeDelta timeout);
 
 }  // namespace injection

@@ -1,13 +1,15 @@
-#ifndef COMMON_SESSIONS_H
-#define COMMON_SESSIONS_H
+#ifndef CORE_SESSION_H
+#define CORE_SESSION_H
 
-namespace Common::Sessions {
+#include <cstdint>
+
+namespace core {
 
 typedef unsigned int IsolatedSession;
 constexpr IsolatedSession InvalidIsolatedSession = 0;
 
-typedef unsigned int StartupInfo;
-constexpr StartupInfo InvalidStartupInfo = 0;
+typedef unsigned int StartupId;
+constexpr StartupId InvalidStartupId = 0;
 
 constexpr unsigned int kMaxIsolatedSessions =
     200;  // This must be lower than PIPE_UNLIMITED_INSTANCES
@@ -17,6 +19,6 @@ constexpr unsigned int kMaxProcessPerSession =
 
 enum class WaitForDebugger : std::uint8_t { Off, On, OnRecursive };
 
-}  // namespace Common::Sessions
+}  // namespace core
 
-#endif  // COMMON_SESSIONS_H
+#endif  // CORE_SESSION_H

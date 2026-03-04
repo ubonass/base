@@ -1,4 +1,4 @@
-#include "env.h"
+#include "utility.h"
 
 #include <windows.h>
 
@@ -6,9 +6,10 @@
 #include <string>
 #include <vector>
 
+#include "base/logging.h"
 #include "base/mutex.h"
 
-namespace Common::Env {
+namespace core {
 
 int GetCurrentProcessSystemDpi() {
   HMODULE dll = GetModuleHandle(TEXT("user32.dll"));
@@ -110,7 +111,7 @@ std::string GetCurrentModuleProductVersionString() {
 // Returns the directory of the DLL or EXE that was linked with this function,
 // always with a trailing backslash.
 //
-// Because 'common' is a static library, the machine code of this function is
+// Because 'core' is a static library, the machine code of this function is
 // embedded directly into whichever DLL or EXE links it.  At runtime the
 // function uses its own code address to ask Windows "which file contains this
 // instruction?" and then strips the filename to produce the directory.
@@ -119,13 +120,13 @@ std::string GetCurrentModuleProductVersionString() {
 // process's current working directory (GetCurrentDirectory).
 //
 // Examples:
-//   A.exe             links common, located at C:\MyApp\bin\A.exe
+//   A.exe             links core, located at C:\MyApp\bin\A.exe
 //     GetCurrentModuleFolder() -> L"C:\\MyApp\\bin\\"
 //     // Typical use: resolve a sibling resource file
 //     std::wstring cfg = std::wstring(folder) + L"config.ini";
 //     // -> L"C:\\MyApp\\bin\\config.ini"
 //
-//   injector_x64.dll  links common, located at C:\MyApp\bin\injector_x64.dll
+//   injector_x64.dll  links core, located at C:\MyApp\bin\injector_x64.dll
 //     GetCurrentModuleFolder() -> L"C:\\MyApp\\bin\\"
 //
 // Return value:
@@ -136,7 +137,7 @@ std::string GetCurrentModuleProductVersionString() {
 //   Thread-safe: writes use an exclusive lock, reads use a shared lock.
 //
 // Error handling:
-//   If any underlying Win32 API call fails, FATAL_ERROR is invoked and the
+//   If any underlying Win32 API call fails, FATAL is invoked and the
 //   function does not return.  An empty or partial path is never returned.
 // ---------------------------------------------------------------------------
 std::wstring_view GetCurrentModuleFolder() {
@@ -178,4 +179,4 @@ std::wstring_view GetCurrentModuleFolder() {
   return s_folder;
 }
 
-}  // namespace Common::Env
+}  // namespace core

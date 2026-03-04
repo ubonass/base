@@ -22,7 +22,7 @@ target_include_directories(${PROJECT_NAME} PUBLIC
 target_link_libraries(${PROJECT_NAME}
   PUBLIC
     base    # hex_helper.h, checks.h, macros.h, units/time_delta.h
-    common  # env.h, sessions.h
+    core    # env.h, session.h, utility.h
   PRIVATE
     absl::cleanup  # absl::Cleanup (implementation detail, not in public headers)
     detours        # DetourUpdateProcessWithDll, DetourProcessViaHelperW

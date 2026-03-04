@@ -1,22 +1,22 @@
 cmake_minimum_required(VERSION 3.24)
-project(common VERSION 1.0.0 LANGUAGES CXX)
+project(core VERSION 1.0.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 add_library(${PROJECT_NAME} STATIC
-  env.cc
+  utility.cc
 )
 
-# Consumers include as "common/env.h", so expose the parent directory.
+# Consumers include as "core/env.h", so expose the parent directory.
 target_include_directories(${PROJECT_NAME} PUBLIC
   "${CMAKE_CURRENT_SOURCE_DIR}/.."
 )
 
 target_link_libraries(${PROJECT_NAME}
   PUBLIC
-    base                 # logging.h: logging macros
+    base                 # logging.h: logging macros, mutex.h: base::Mutex
     absl::flat_hash_map  # env.h: absl::flat_hash_map
 )
 
@@ -25,7 +25,7 @@ if(WIN32)
   target_compile_definitions(${PROJECT_NAME} PUBLIC NOMINMAX WIN32_LEAN_AND_MEAN)
 
   # Version.lib: GetFileVersionInfoSizeA / GetFileVersionInfoA / VerQueryValueA
-  # used only in env.cc, so PRIVATE.
+  # used in utility.cc, so PRIVATE.
   target_link_libraries(${PROJECT_NAME} PRIVATE Version.lib)
 endif()
 
