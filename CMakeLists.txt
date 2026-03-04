@@ -2,39 +2,66 @@ cmake_minimum_required(VERSION 3.24)
 project(aegix LANGUAGES CXX)
 
 # ============================================================
-# Global settings
+# Global C++ standard settings
 # ============================================================
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_CXX_EXTENSIONS OFF)  # Disable compiler-specific extensions for portability
 
-# On MSVC, treat all source files as UTF-8 so that headers containing
-# non-ASCII characters (e.g. Chinese comments) compile without C4819.
+# MSVC: force UTF-8 source encoding to suppress C4819 warnings caused by
+# non-ASCII characters (e.g. Chinese comments) in headers.
 if(MSVC)
   add_compile_options(/utf-8)
 endif()
 
 # ============================================================
-# Dependencies (managed via FetchContent, one file per dep)
+# Dependencies (each managed via FetchContent in cmake/<dep>.cmake)
 # ============================================================
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
+include(absl)   # Google Abseil
+include(fmt)    # {fmt} formatting library
+include(gtest)  # Google Test
+
+# Expose the repo root as an include path so sub-projects can use
+# project-relative #include paths (e.g. #include "base/logging.h").
 include_directories(${CMAKE_CURRENT_SOURCE_DIR})
 
+# ============================================================
+# Subdirectories
+# ============================================================
+
+# Tell 'base' to reuse the already-fetched third-party targets instead of
+# fetching its own copies, avoiding duplicate symbol errors at link time.
+set(BASE_ABSL_EXTERNAL ON)
+set(BASE_FMT_EXTERNAL  ON)
+set(BASE_GTEST_EXTERNAL ON)
 add_subdirectory(base)
 
+# 'hooking' is Windows-only. It also shares the top-level GTest build so
+# that its test binaries don't end up with two conflicting GTest instances
+# (hooking tests link against base, which already pulls in GTest).
 if(WIN32)
+  include(zydis)    # Zydis disassembler library
+  include(DetoursBuild) # Microsoft Detours library (built from source)
+  set(HOOKING_GTEST_EXTERNAL ON)
+  set(HOOKING_ZYDIS_EXTERNAL ON)
+  set(HOOKING_DETOURS_EXTERNAL ON)
   add_subdirectory(hooking)
 endif()
 
+# ============================================================
+# Installation
+# ============================================================
 include(GNUInstallDirs)
 
+# Default install prefix to <build_dir>/install when not explicitly set.
 if(NOT CMAKE_INSTALL_PREFIX)
   set(CMAKE_INSTALL_PREFIX "${CMAKE_BINARY_DIR}/install" CACHE PATH "Installation Prefix" FORCE)
 endif()
 
-# Install libraries and archives
-# install(TARGETS ${PROJECT_NAME} 
+# Uncomment to install libraries/executables to the configured prefix.
+# install(TARGETS ${PROJECT_NAME}
 #   ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
 #   LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
 #   RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}

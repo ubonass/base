@@ -9,7 +9,7 @@ FetchContent_Declare(
   GIT_REPOSITORY https://github.com/abseil/abseil-cpp.git
   GIT_TAG        20240722.0
   GIT_SHALLOW    TRUE
-  FIND_PACKAGE_ARGS NAMES absl  # use an already-provided absl if available
+  # FIND_PACKAGE_ARGS NAMES absl  # use an already-provided absl if available
   EXCLUDE_FROM_ALL              # only compile targets that are actually linked
                                 # (requires CMake >= 3.28)
 )

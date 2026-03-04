@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "base/logging.h"
-#include "hooking_helper.h"
+#include "hooking_core.h"
 
 // Helper to run the sample binary with a single test name and return exit code.
 // This implementation launches the sample as a child process using

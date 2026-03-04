@@ -4,7 +4,7 @@
 #include <iostream>
 
 #include "base/logging.h"
-#include "hooking_helper.h"
+#include "hooking_core.h"
 
 namespace {
 

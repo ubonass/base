@@ -23,14 +23,46 @@ set_property(GLOBAL PROPERTY USE_FOLDERS ON)
 # ============================================================
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
-include(zydis)
-include(DetoursBuild)
+# ---------------------------------------------------------------------------
+# Third-party dependencies
+#
+# By default every dependency is built from source via FetchContent.
+# Set the corresponding _EXTERNAL option to ON when the dependency is already
+# provided by the build environment (e.g. system package, vcpkg, Conan, or a
+# parent CMake project).  In that case the include() is skipped and CMake will
+# find the pre-installed targets through the normal find_package() mechanism.
+# ---------------------------------------------------------------------------
+# GTest is declared here (not inside tests/) so all subprojects share one build
+# and OVERRIDE_FIND_PACKAGE takes effect project-wide before any find_package call.
+
+option(HOOKING_GTEST_EXTERNAL "Use externally provided GTest instead of FetchContent"      OFF)
+if(HOOKING_GTEST_EXTERNAL)
+  message(STATUS "[hooking] GTest: using external installation")
+else()
+  include(gtest)
+endif()
+
+# Zydis: x86/x64 disassembler used to locate hook sites in ByCallerFunction mode.
+option(HOOKING_ZYDIS_EXTERNAL "Use externally provided Zydis instead of FetchContent" OFF)
+if(HOOKING_ZYDIS_EXTERNAL)
+  message(STATUS "[hooking] Zydis: using external installation")
+else()
+  include(zydis)
+endif()
+
+# Detours: Microsoft inline-hooking library used to apply patches in RunDetourTransaction.
+option(HOOKING_DETOURS_EXTERNAL "Use externally provided Detours instead of FetchContent" OFF)
+if(HOOKING_DETOURS_EXTERNAL)
+  message(STATUS "[hooking] Detours: using external installation")
+else()
+  include(DetoursBuild)
+endif()
 
 add_library(${PROJECT_NAME} STATIC
-  hooking_helper.cc
+  hooking_core.cc
 )
 
-# Public headers are in this directory; consumers only need to include "hooking_helper.h".
+# Public headers are in this directory; consumers only need to include "hooking_core.h".
 target_include_directories(${PROJECT_NAME} PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 
 target_link_libraries(${PROJECT_NAME}

@@ -1,20 +1,12 @@
-include(FetchContent)
-
-FetchContent_Declare(
-  googletest
-  URL      https://github.com/google/googletest/archive/refs/heads/main.zip
-  FIND_PACKAGE_ARGS NAMES GTest 
-  EXCLUDE_FROM_ALL
-)
-
-# Prevent overriding the parent project's compiler/linker settings on MSVC.
-set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
-
+# ---------------------------------------------------------------------------
+# Build GoogleTest from the FetchContent declaration in cmake/gtest.cmake.
+# MakeAvailable is called here (not in gtest.cmake) so GTest is only
+# downloaded and compiled when this tests/ subdirectory is actually included.
+# ---------------------------------------------------------------------------
 FetchContent_MakeAvailable(googletest)
 
-# ---------------------------------------------------------------------------
-# Group every GoogleTest target into a VS solution sub-folder.
-# ---------------------------------------------------------------------------
+# Group every GoogleTest target into a VS solution sub-folder so they don't
+# clutter the top-level project list in the IDE.
 if(IS_DIRECTORY "${googletest_SOURCE_DIR}")
   function(_gtest_collect_targets out_var dir)
     get_property(_subdirs DIRECTORY "${dir}" PROPERTY SUBDIRECTORIES)

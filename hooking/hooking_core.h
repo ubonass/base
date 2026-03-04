@@ -1,5 +1,5 @@
-﻿#ifndef HOOKING_HOOKING_HELPER_H
-#define HOOKING_HOOKING_HELPER_H
+﻿#ifndef HOOKING_HOOKING_CORE_H
+#define HOOKING_HOOKING_CORE_H
 
 #include <windows.h>
 

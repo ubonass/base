@@ -13,7 +13,7 @@
 namespace {
 std::string g_last_log;
 
-void CapturingCallback(base::LogLevel /*level*/, const char* msg) {
+void CapturingCallback(base::LogLevel /*level*/, const char* msg, bool flush) {
   g_last_log = msg ? msg : "";
 }
 }  // namespace

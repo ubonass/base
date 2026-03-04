@@ -1,4 +1,4 @@
-﻿#include "hooking_helper.h"
+﻿#include "hooking_core.h"
 
 #include <Zydis/Zydis.h>
 #include <detours.h>
@@ -81,7 +81,7 @@ void* FunctionFinder::GetFunctionAddress(MethodType method,
     }
     case MethodType::kExportName: {
       HMODULE hModule = h_module_;
-      if (hModule == nullptr, nullptr) {
+      if (hModule == nullptr) {
         hModule = ::GetModuleHandleA(module_name_.data());
         R_ECHECK(hModule != nullptr, nullptr)
             << "Unable to get a handle on module" << module_name_ << ": error "

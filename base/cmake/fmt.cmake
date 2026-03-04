@@ -9,7 +9,7 @@ FetchContent_Declare(
   GIT_REPOSITORY https://github.com/fmtlib/fmt.git
   GIT_TAG        10.2.1
   GIT_SHALLOW    TRUE
-  FIND_PACKAGE_ARGS 10.2 NAMES fmt  # use an already-provided fmt if version >= 10.2
+  # FIND_PACKAGE_ARGS 10.2 NAMES fmt  # use an already-provided fmt if version >= 10.2
   EXCLUDE_FROM_ALL                  # only compile targets that are actually linked
 )
 

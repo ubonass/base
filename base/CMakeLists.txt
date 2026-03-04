@@ -25,8 +25,38 @@ endif()
 
 # cmake/ lives alongside base/ in the repository tree.
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
-include(absl)
-include(fmt)
+
+# ---------------------------------------------------------------------------
+# Third-party dependencies
+#
+# By default every dependency is built from source via FetchContent.
+# Set the corresponding _EXTERNAL option to ON when the dependency is already
+# provided by the build environment (e.g. system package, vcpkg, Conan, or a
+# parent CMake project).  In that case the include() is skipped and CMake will
+# find the pre-installed targets through the normal find_package() mechanism.
+# ---------------------------------------------------------------------------
+option(BASE_ABSL_EXTERNAL  "Use externally provided abseil-cpp instead of FetchContent" OFF)
+if(BASE_ABSL_EXTERNAL)
+  message(STATUS "[base] absl: using external installation")
+else()
+  include(absl)
+endif()
+
+option(BASE_FMT_EXTERNAL   "Use externally provided {fmt} instead of FetchContent"      OFF)
+if(BASE_FMT_EXTERNAL)
+  message(STATUS "[base] fmt: using external installation")
+else()
+  include(fmt)
+endif()
+
+# GTest is declared here (not inside tests/) so all subprojects share one build
+# and OVERRIDE_FIND_PACKAGE takes effect project-wide before any find_package call.
+option(BASE_GTEST_EXTERNAL "Use externally provided GTest instead of FetchContent"      OFF)
+if(BASE_GTEST_EXTERNAL)
+  message(STATUS "[base] GTest: using external installation")
+else()
+  include(gtest)
+endif()
 
 add_library(${PROJECT_NAME} STATIC
   logging.cc
