@@ -8,6 +8,10 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)  # Disable compiler-specific extensions for portability
 
+# Export compile_commands.json so VS Code IntelliSense can find all include
+# paths (including the Windows SDK) via the CMake Tools extension.
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
 # MSVC: force UTF-8 source encoding to suppress C4819 warnings caused by
 # non-ASCII characters (e.g. Chinese comments) in headers.
 if(MSVC)

@@ -79,6 +79,7 @@ add_library(${PROJECT_NAME} STATIC
 if(WIN32)
   target_sources(${PROJECT_NAME} PRIVATE
     task_queue/task_queue_win.cc
+    io/event_loop_win.cc
   )
 endif()
 

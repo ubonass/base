@@ -10,17 +10,6 @@
 
 #include "task_queue_win.h"
 
-// clang-format off
-// clang formating would change include order.
-
-// Include winsock2.h before including <windows.h> to maintain consistency with
-// win32.h. To include win32.h directly, it must be broken out into its own
-// build target.
-#include <winsock2.h>
-#include <windows.h>
-#include <sal.h>       // Must come after windows headers.
-#include <mmsystem.h>  // Must come after windows headers.， link winmm.lib
-// clang-format on
 #include <string.h>
 
 #include <algorithm>
@@ -29,10 +18,13 @@
 #include <optional>
 #include <queue>
 #include <utility>
-
+// clang-format off
+#include "multimedia_timer.h"
+// clang-format on
 #include "absl/functional/any_invocable.h"
 #include "absl/strings/string_view.h"
 #include "checks.h"
+#include "delayed_task_info.h"
 #include "event.h"
 #include "logging.h"
 #include "mutex.h"
@@ -43,6 +35,20 @@
 #include "units/timestamp.h"
 
 namespace base {
+
+Timestamp CurrentTime() {
+#if 0
+  static const UINT kPeriod = 1;
+  bool high_res = (timeBeginPeriod(kPeriod) == TIMERR_NOERROR);
+  Timestamp ret = CurrentTimestamp();
+  if (high_res)
+    timeEndPeriod(kPeriod);
+  return ret;
+#else
+  return CurrentTimestamp();
+#endif
+}
+
 namespace {
 #define WM_QUEUE_DELAYED_TASK WM_USER + 2
 
@@ -69,97 +75,6 @@ ThreadPriority TaskQueuePriorityToThreadPriority(
   }
   return ThreadPriority::kNormal;
 }
-
-Timestamp CurrentTime() {
-#if 0
-  static const UINT kPeriod = 1;
-  bool high_res = (timeBeginPeriod(kPeriod) == TIMERR_NOERROR);
-  Timestamp ret = CurrentTimestamp();
-  if (high_res)
-    timeEndPeriod(kPeriod);
-  return ret;
-#else
-  return CurrentTimestamp();
-#endif
-}
-
-class DelayedTaskInfo {
- public:
-  // Default ctor needed to support priority_queue::pop().
-  DelayedTaskInfo() {}
-  DelayedTaskInfo(TimeDelta delay, absl::AnyInvocable<void() &&> task)
-      : due_time_(CurrentTime() + delay), task_(std::move(task)) {}
-  DelayedTaskInfo(DelayedTaskInfo&&) = default;
-
-  // Implement for priority_queue.
-  bool operator>(const DelayedTaskInfo& other) const {
-    return due_time_ > other.due_time_;
-  }
-
-  // Required by priority_queue::pop().
-  DelayedTaskInfo& operator=(DelayedTaskInfo&& other) = default;
-
-  // See below for why this method is const.
-  void Run() const {
-    DCHECK(task_);
-    std::move(task_)();
-  }
-
-  Timestamp due_time() const { return due_time_; }
-
- private:
-  Timestamp due_time_ = Timestamp::Zero();
-
-  // `task` needs to be mutable because std::priority_queue::top() returns
-  // a const reference and a key in an ordered queue must not be changed.
-  // There are two basic workarounds, one using const_cast, which would also
-  // make the key (`due_time`), non-const and the other is to make the non-key
-  // (`task`), mutable.
-  // Because of this, the `task` variable is made private and can only be
-  // mutated by calling the `Run()` method.
-  mutable absl::AnyInvocable<void() &&> task_;
-};
-
-class MultimediaTimer {
- public:
-  // Note: We create an event that requires manual reset.
-  MultimediaTimer() : event_(::CreateEvent(nullptr, true, false, nullptr)) {}
-
-  ~MultimediaTimer() {
-    Cancel();
-    ::CloseHandle(event_);
-  }
-
-  MultimediaTimer(const MultimediaTimer&) = delete;
-  MultimediaTimer& operator=(const MultimediaTimer&) = delete;
-
-  bool StartOneShotTimer(UINT delay_ms) {
-    DCHECK_EQ(0, timer_id_);
-    DCHECK(event_ != nullptr);
-    timer_id_ =
-        ::timeSetEvent(delay_ms, 0, reinterpret_cast<LPTIMECALLBACK>(event_), 0,
-                       TIME_ONESHOT | TIME_CALLBACK_EVENT_SET);
-    return timer_id_ != 0;
-  }
-
-  void Cancel() {
-    if (timer_id_) {
-      ::timeKillEvent(timer_id_);
-      timer_id_ = 0;
-    }
-    // Now that timer is killed and not able to set the event, reset the event.
-    // Doing it in opposite order is racy because event may be set between
-    // event was reset and timer is killed leaving MultimediaTimer in surprising
-    // state where both event is set and timer is canceled.
-    ::ResetEvent(event_);
-  }
-
-  HANDLE* event_for_wait() { return &event_; }
-
- private:
-  HANDLE event_ = nullptr;
-  MMRESULT timer_id_ = 0;
-};
 
 class TaskQueueWin : public TaskQueueBase {
  public:
