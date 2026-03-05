@@ -23,7 +23,7 @@ target_link_libraries(type_reflect_demo
 )
 
 if(MSVC)
-  target_compile_options(type_reflect_demo PRIVATE /W4 /WX)
+  target_compile_options(type_reflect_demo PRIVATE /W4)
 endif()
 
 # display the sample in a "samples" folder in IDEs that support it (e.g. Visual Studio)
@@ -39,7 +39,22 @@ target_link_libraries(async_demo
 )
 
 if(MSVC)
-  target_compile_options(async_demo PRIVATE /W4 /WX)
+  target_compile_options(async_demo PRIVATE /W4)
 endif()
 
 set_target_properties(async_demo PROPERTIES FOLDER "${PROJECT_NAME}/samples")
+
+add_executable(socket_demo
+  socket_demo.cc
+)
+
+target_link_libraries(socket_demo
+  PRIVATE
+    ${PROJECT_NAME}
+)
+
+if(MSVC)
+  target_compile_options(socket_demo PRIVATE /W4)
+endif()
+
+set_target_properties(socket_demo PROPERTIES FOLDER "${PROJECT_NAME}/samples")
