@@ -15,7 +15,7 @@
 #include "socket.h"
 #include "socket_internal.h"
 
-namespace base::io {
+namespace base {
 
 namespace {
 
@@ -234,4 +234,4 @@ absl::Status Close(SocketFd fd) {
   return StatusForLastCall(result, "close()");
 }
 
-}  // namespace base::io
+}  // namespace base

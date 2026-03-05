@@ -24,7 +24,7 @@
 #include "socket_posix.inc"
 #endif
 
-namespace base::io {
+namespace base {
 
 namespace {
 
@@ -294,4 +294,4 @@ absl::StatusOr<absl::string_view> SendTo(SocketFd fd,
   }
 }
 
-}  // namespace base::io
+}  // namespace base

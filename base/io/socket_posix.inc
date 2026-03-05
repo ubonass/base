@@ -28,7 +28,7 @@
 #endif
 #endif
 
-namespace base::io {
+namespace base {
 
 namespace {
 
@@ -340,4 +340,4 @@ absl::Status Close(SocketFd fd) {
   }
 }
 
-}  // namespace base::io
+}  // namespace base

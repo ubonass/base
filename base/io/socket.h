@@ -15,7 +15,7 @@
 #include "ip_address_family.h"
 #include "socket_address.h"
 
-namespace base::io {
+namespace base {
 
 #if defined(_WIN32)
 using SocketFd = SOCKET;
@@ -137,6 +137,6 @@ absl::StatusOr<absl::string_view> SendTo(SocketFd fd,
 // Closes socket `fd`.
 absl::Status Close(SocketFd fd);
 
-}  // namespace base::io
+}  // namespace base
 
 #endif  // BAESE_IO_SOCKET_H_

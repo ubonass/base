@@ -22,7 +22,7 @@
 #endif
 
 using namespace base;      // NOLINT
-using namespace base::io;  // NOLINT
+using namespace base;  // NOLINT
 
 // ---------------------------------------------------------------------------
 // Windows: initialise Winsock before any test runs.

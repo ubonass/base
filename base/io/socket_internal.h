@@ -7,7 +7,7 @@
 #include "socket.h"
 #include "socket_address.h"
 
-namespace base::io {
+namespace base {
 
 inline int ToPlatformSocketType(SocketProtocol protocol) {
   switch (protocol) {
@@ -66,6 +66,6 @@ inline socklen_t GetAddrlen(IpAddressFamily family) {
   }
 }
 
-}  // namespace base::io
+}  // namespace base
 
 #endif  // BASE_IO_SOCKET_INTERNAL_H_
