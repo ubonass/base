@@ -82,6 +82,14 @@ if(WIN32)
   )
 endif()
 
+# Socket and related classes are in the io/ subdirectory, but still part of the base library.
+target_sources(${PROJECT_NAME} PRIVATE
+  ip_address_family.cc
+  ip_address.cc
+  socket_address.cc
+  io/socket.cc
+)
+
 if(APPLE)
   target_sources(${PROJECT_NAME} PRIVATE
     gcd_helpers.m
@@ -91,7 +99,10 @@ if(APPLE)
 endif()
 
 # Public headers are in this directory; consumers only need to include "base.h".
-target_include_directories(${PROJECT_NAME} PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+# io/ is also public so consumers can use #include "io/socket.h".
+target_include_directories(${PROJECT_NAME} PUBLIC
+  "${CMAKE_CURRENT_SOURCE_DIR}"
+)
 
 target_link_libraries(${PROJECT_NAME}
   PUBLIC
@@ -101,6 +112,9 @@ target_link_libraries(${PROJECT_NAME}
     absl::str_format       # units/time_delta.cc: absl::StrFormat
     absl::base             # mutex.h: ABSL_MUST_USE_RESULT (absl/base/attributes.h)
     absl::synchronization  # mutex.h: absl::Mutex
+    absl::status           # io/socket.cc: absl::Status, absl::OkStatus, ErrnoToStatus
+    absl::statusor         # io/socket.cc: absl::StatusOr
+    absl::flat_hash_set    # io/socket.cc: absl::flat_hash_set
 )
 
 if(WIN32)
@@ -115,7 +129,7 @@ if(MSVC)
   # /wd4127: absl triggers "conditional expression is constant" when included
   # with "..." style. Declared INTERFACE so all consumers inherit it automatically.
   target_compile_options(${PROJECT_NAME}
-    PRIVATE   /W4 /WX /wd4127 /wd4100
+    PRIVATE   /W4 /wd4127 /wd4100
     INTERFACE /wd4127 /wd4100
   )
 

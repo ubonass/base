@@ -502,7 +502,6 @@ inline T CheckedDivExact(T a, T b) {
 #define R_WCHECK(condition, returnValue, ...)                      \
   R_CHECK_IMPL(::base::LogLevel::kWarning, condition, returnValue, \
                ##__VA_ARGS__)
-
 }  // namespace base
 
 #endif  // BASE_CHECKS_H
