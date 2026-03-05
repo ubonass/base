@@ -28,7 +28,10 @@ inline long MaskToNetworkEvents(SocketEventMask mask) {
 // ---------------------------------------------------------------------------
 
 EventLoopWin::EventLoopWin()
-    : wakeup_ev_(::WSACreateEvent()), socket_ev_(::WSACreateEvent()) {
+    : wakeup_ev_(::WSACreateEvent()),
+      socket_ev_(::WSACreateEvent()),
+      stop_(false),
+      attached_(false) {
   DCHECK(wakeup_ev_ != WSA_INVALID_EVENT)
       << "Failed to create wakeup_ev: " << WSAGetLastError();
 
@@ -116,6 +119,13 @@ void EventLoopWin::RunEventLoopOnce(TimeDelta default_timeout) {
       ::WSAWaitForMultipleEvents(static_cast<DWORD>(events.size()),
                                  events.data(), FALSE, timeout_ms, FALSE);
 
+  if (IsQuitting()) {
+    LOGI(
+        "Event loop is quitting; ignoring events and exiting "
+        "RunEventLoopOnce.");
+    return;
+  }
+
   if (wait_result == WSA_WAIT_FAILED) {
     LOGW("WSAWaitForMultipleEvents failed: {}", WSAGetLastError());
     return;
@@ -143,12 +153,21 @@ void EventLoopWin::RunEventLoopOnce(TimeDelta default_timeout) {
   }
 }
 
+void EventLoopWin::SetCurrentThread() {
+  if (attached_.load(std::memory_order_acquire)) {
+    return;
+  }
+  // Store the setter as a member so the current-task-queue registration
+  // persists for the lifetime of this event loop, not just this call.
+  current_queue_setter_.emplace(this);
+  attached_.store(true, std::memory_order_release);
+}
+
 // ---------------------------------------------------------------------------
 // Task posting
 // ---------------------------------------------------------------------------
 
 void EventLoopWin::PostTaskImpl(absl::AnyInvocable<void() &&> task,
-                                const PostTaskTraits& traits,
                                 const Location& location) {
   MutexLock lock(&pending_lock_);
   pending_.push(std::move(task));
@@ -158,7 +177,6 @@ void EventLoopWin::PostTaskImpl(absl::AnyInvocable<void() &&> task,
 void EventLoopWin::PostDelayedTaskImpl(absl::AnyInvocable<void() &&> task,
                                        TimeDelta delay,
                                        std::optional<Timestamp> start_time,
-                                       const PostDelayedTaskTraits& traits,
                                        const Location& location) {
   if (delay <= TimeDelta::Zero()) {
     PostTask(std::move(task));

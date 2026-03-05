@@ -8,8 +8,8 @@
  *  be found in the AUTHORS file in the root of the source tree.
  */
 
-#ifndef BASE_TASK_QUEUE_DELAYED_TASK_INFO_H_
-#define BASE_TASK_QUEUE_DELAYED_TASK_INFO_H_
+#ifndef BASE_IO_DELAYED_TASK_INFO_H_
+#define BASE_IO_DELAYED_TASK_INFO_H_
 
 #include <utility>
 
@@ -59,4 +59,4 @@ class DelayedTaskInfo {
 
 }  // namespace base
 
-#endif  // BASE_TASK_QUEUE_DELAYED_TASK_INFO_H_
+#endif  // BASE_IO_DELAYED_TASK_INFO_H_

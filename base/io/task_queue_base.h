@@ -7,8 +7,8 @@
  *  in the file PATENTS.  All contributing project authors may
  *  be found in the AUTHORS file in the root of the source tree.
  */
-#ifndef BASE_TASK_QUEUE_TASK_QUEUE_BASE_H_
-#define BASE_TASK_QUEUE_TASK_QUEUE_BASE_H_
+#ifndef BASE_IO_TASK_QUEUE_BASE_H_
+#define BASE_IO_TASK_QUEUE_BASE_H_
 
 #include <optional>
 #include <utility>
@@ -29,16 +29,6 @@ class Location {
 // known task queue, use IsCurrent().
 class TaskQueueBase {
  public:
-  enum class DelayPrecision {
-    // This may include up to a 17 ms leeway in addition to OS timer precision.
-    // See PostDelayedTask() for more information.
-    kLow,
-    // This does not have the additional delay that kLow has, but it is still
-    // limited by OS timer precision. See PostDelayedHighPrecisionTask() for
-    // more information.
-    kHigh,
-  };
-
   // Starts destruction of the task queue.
   // On return ensures no task are running and no new tasks are able to start
   // on the task queue.
@@ -50,7 +40,7 @@ class TaskQueueBase {
   // TaskQueue still exists and may call other methods, e.g. PostTask.
   // Should be called on the same task queue or thread that this task queue
   // was created on.
-  virtual void Delete() = 0;
+  virtual void Stop() = 0;
 
   // Schedules a `task` to execute. Tasks are executed in FIFO order.
   // When a TaskQueue is deleted, pending tasks will not be executed but they
@@ -67,7 +57,7 @@ class TaskQueueBase {
   // May be called on any thread or task queue, including this task queue.
   void PostTask(absl::AnyInvocable<void() &&> task,
                 const Location& location = Location::Current()) {
-    PostTaskImpl(std::move(task), PostTaskTraits{}, location);
+    PostTaskImpl(std::move(task), location);
   }
 
   // Prefer PostDelayedTask() over PostDelayedHighPrecisionTask() whenever
@@ -97,53 +87,7 @@ class TaskQueueBase {
                        TimeDelta delay,
                        std::optional<Timestamp> start_time = CurrentTimestamp(),
                        const Location& location = Location::Current()) {
-    PostDelayedTaskImpl(std::move(task), delay, start_time,
-                        PostDelayedTaskTraits{}, location);
-  }
-
-  // Prefer PostDelayedTask() over PostDelayedHighPrecisionTask() whenever
-  // possible.
-  //
-  // Schedules a `task` to execute a specified `delay` from when the call is
-  // made, using "high" precision. All scheduling is affected by OS-specific
-  // leeway and current workloads which means that in terms of precision there
-  // are no hard guarantees.
-  //
-  // The task may execute with [-1, OS induced leeway] ms additional delay.
-  //
-  // Avoid making assumptions about the precision of the OS scheduler. On macOS,
-  // the OS induced leeway may be 10% of sleep interval. On Windows, 1 ms
-  // precision timers may be used but there are cases, such as when running on
-  // battery, when the timer precision can be as poor as 15 ms.
-  //
-  // May be called on any thread or task queue, including this task queue.
-  void PostDelayedHighPrecisionTask(
-      absl::AnyInvocable<void() &&> task,
-      TimeDelta delay,
-      std::optional<Timestamp> start_time = CurrentTimestamp(),
-      const Location& location = Location::Current()) {
-    PostDelayedTaskTraits traits;
-    traits.high_precision = true;
-    PostDelayedTaskImpl(std::move(task), delay, start_time, traits, location);
-  }
-
-  // As specified by `precision`, calls either PostDelayedTask() or
-  // PostDelayedHighPrecisionTask().
-  void PostDelayedTaskWithPrecision(
-      DelayPrecision precision,
-      absl::AnyInvocable<void() &&> task,
-      TimeDelta delay,
-      std::optional<Timestamp> start_time = CurrentTimestamp(),
-      const Location& location = Location::Current()) {
-    switch (precision) {
-      case DelayPrecision::kLow:
-        PostDelayedTask(std::move(task), delay, start_time, location);
-        break;
-      case DelayPrecision::kHigh:
-        PostDelayedHighPrecisionTask(std::move(task), delay, start_time,
-                                     location);
-        break;
-    }
+    PostDelayedTaskImpl(std::move(task), delay, start_time, location);
   }
 
   // Returns the task queue that is running the current thread.
@@ -153,18 +97,6 @@ class TaskQueueBase {
   bool IsCurrent() const { return Current() == this; }
 
  protected:
-  // This is currently only present here to simplify introduction of future
-  // planned task queue changes.
-  struct PostTaskTraits {};
-
-  struct PostDelayedTaskTraits {
-    // If `high_precision` is false, tasks may execute within up to a 17 ms
-    // leeway in addition to OS timer precision. Otherwise the task should be
-    // limited to OS timer precision. See PostDelayedTask() and
-    // PostDelayedHighPrecisionTask() for more information.
-    bool high_precision = false;
-  };
-
   class CurrentTaskQueueSetter {
    public:
     explicit CurrentTaskQueueSetter(TaskQueueBase* task_queue);
@@ -179,25 +111,17 @@ class TaskQueueBase {
   // Subclasses should implement this method to support the behavior defined in
   // the PostTask and PostTaskTraits docs above.
   virtual void PostTaskImpl(absl::AnyInvocable<void() &&> task,
-                            const PostTaskTraits& traits,
                             const Location& location) = 0;
 
   // Subclasses should implement this method to support the behavior defined in
-  // the PostDelayedTask/PostHighPrecisionDelayedTask and PostDelayedTaskTraits
-  // docs above.
+  // the PostDelayedTask docs above.
   virtual void PostDelayedTaskImpl(absl::AnyInvocable<void() &&> task,
                                    TimeDelta delay,
                                    std::optional<Timestamp> start_time,
-                                   const PostDelayedTaskTraits& traits,
                                    const Location& location) = 0;
 
-  // Users of the TaskQueue should call Delete instead of directly deleting
-  // this object.
+  // Users of the TaskQueue should call Stop() before deleting this object.
   virtual ~TaskQueueBase() = default;
-};
-
-struct TaskQueueDeleter {
-  void operator()(TaskQueueBase* task_queue) const { task_queue->Delete(); }
 };
 
 }  // namespace base

@@ -49,11 +49,11 @@ target_link_libraries(event_test
     ${PROJECT_NAME}
 )
 
-add_executable(task_queue_test
-  task_queue_test.cc
+add_executable(executor_test
+  executor_test.cc
 )
 
-target_link_libraries(task_queue_test
+target_link_libraries(executor_test
   PRIVATE
     GTest::gtest_main  # provides main()
     ${PROJECT_NAME}
@@ -88,7 +88,7 @@ include(GoogleTest)
 set(TEST_EXECUTABLES
   checks_test
   event_test
-  task_queue_test
+  executor_test
   type_reflect_test
   socket_test
 )

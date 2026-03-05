@@ -4,7 +4,7 @@
 #include <thread>
 
 #include "async.h"
-#include "task_queue/task_queue_factory.h"
+#include "io/executor.h"
 #include "units/time_delta.h"
 
 // ================================================================
@@ -199,19 +199,17 @@ static void Demo6_IsCurrent(base::TaskQueueBase& queue) {
 // can synchronously invoke work on queue B (as long as B does not
 // try to sync_call back into A, which would deadlock).
 // ================================================================
-static void Demo7_MultipleQueues(base::TaskQueueFactory& factory) {
+static void Demo7_MultipleQueues() {
   std::cout << "\n=== Demo 7: multiple queues — cross-queue sync_call ===\n";
 
-  auto tq_a = factory.CreateTaskQueue(
-      "queue-A", base::TaskQueueFactory::Priority::kNormal);
-  auto tq_b = factory.CreateTaskQueue(
-      "queue-B", base::TaskQueueFactory::Priority::kNormal);
+  base::Executor tq_a("queue-A", base::ThreadPriority::kNormal);
+  base::Executor tq_b("queue-B", base::ThreadPriority::kNormal);
 
   // From the main thread, sync_call into queue A, which sync_calls into queue
   // B.
-  int result = base::sync_call(*tq_a, [&tq_b] {
+  int result = base::sync_call(tq_a, [&tq_b] {
     std::cout << "  [A] running on queue A, posting to queue B\n";
-    int from_b = base::sync_call(*tq_b, [] {
+    int from_b = base::sync_call(tq_b, [] {
       std::cout << "  [B] running on queue B, returning 99\n";
       return 99;
     });
@@ -220,6 +218,9 @@ static void Demo7_MultipleQueues(base::TaskQueueFactory& factory) {
   });
 
   std::cout << "  [main]  final result = " << result << "\n";
+
+  tq_a.Stop();
+  tq_b.Stop();
 }
 
 // ================================================================
@@ -227,17 +228,17 @@ static void Demo7_MultipleQueues(base::TaskQueueFactory& factory) {
 // ================================================================
 
 int main() {
-  auto factory = base::CreateDefaultTaskQueueFactory();
-  auto tq = factory->CreateTaskQueue("demo-queue",
-                                     base::TaskQueueFactory::Priority::kNormal);
+  base::Executor tq("demo-queue", base::ThreadPriority::kNormal);
 
-  Demo1_AsyncCallImmediate(*tq);
-  Demo2_AsyncCallDelayed(*tq);
-  Demo3_SyncCallReturnValue(*tq);
-  Demo4_SyncCallBarrier(*tq);
-  Demo5_DeadlockProtection(*tq);
-  Demo6_IsCurrent(*tq);
-  Demo7_MultipleQueues(*factory);
+  Demo1_AsyncCallImmediate(tq);
+  Demo2_AsyncCallDelayed(tq);
+  Demo3_SyncCallReturnValue(tq);
+  Demo4_SyncCallBarrier(tq);
+  Demo5_DeadlockProtection(tq);
+  Demo6_IsCurrent(tq);
+  Demo7_MultipleQueues();
+
+  tq.Stop();
 
   std::cout << "\nAll demos complete.\n";
   return 0;

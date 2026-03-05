@@ -1,5 +1,5 @@
-#ifndef BASE_TASK_QUEUE_MULTIMEDIA_TIMER_H_
-#define BASE_TASK_QUEUE_MULTIMEDIA_TIMER_H_
+#ifndef BASE_IO_MULTIMEDIA_TIMER_H_
+#define BASE_IO_MULTIMEDIA_TIMER_H_
 
 // clang-format off
 #include <winsock2.h>
@@ -40,8 +40,8 @@ class MultimediaTimer {
     DCHECK_EQ(0u, timer_id_);
     DCHECK(event_ != nullptr);
     timer_id_ =
-        ::timeSetEvent(delay_ms, 0, reinterpret_cast<LPTIMECALLBACK>(event_),
-                       0, TIME_ONESHOT | TIME_CALLBACK_EVENT_SET);
+        ::timeSetEvent(delay_ms, 0, reinterpret_cast<LPTIMECALLBACK>(event_), 0,
+                       TIME_ONESHOT | TIME_CALLBACK_EVENT_SET);
     return timer_id_ != 0;
   }
 
@@ -68,4 +68,4 @@ class MultimediaTimer {
 
 }  // namespace base
 
-#endif  // BASE_TASK_QUEUE_MULTIMEDIA_TIMER_H_
+#endif  // BASE_IO_MULTIMEDIA_TIMER_H_

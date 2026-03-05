@@ -10,7 +10,7 @@
 
 #include "absl/base/attributes.h"
 #include "socket.h"
-#include "task_queue/task_queue_base.h"
+#include "task_queue_base.h"
 #include "units/time_delta.h"
 
 namespace base {
@@ -40,7 +40,7 @@ class SocketEventListener {
 // Note on error handling: while most of the methods below return a boolean to
 // indicate whether the operation has succeeded or not, some will QUIC_BUG
 // instead.
-class EventLoop : public base::TaskQueueBase {
+class EventLoop : public TaskQueueBase {
  public:
   virtual ~EventLoop() = default;
 
@@ -71,15 +71,22 @@ class EventLoop : public base::TaskQueueBase {
   virtual ABSL_MUST_USE_RESULT bool ArtificiallyNotifyEvent(
       SocketFd fd,
       SocketEventMask events) = 0;
+  // Binds this event loop to the current thread so that IsCurrent() returns
+  // true on that thread.  Must be called once at the start of the thread's
+  // main loop.
+  virtual void SetCurrentThread() = 0;
 
-  // Posts a task to be run as soon as possible.  The task will be run on the
-  // same
+  // Wakes up a blocking RunEventLoopOnce() call, if any.
   virtual void WakeUp() = 0;
 
   // Runs a single iteration of the event loop.  The iteration will run for at
   // most |default_timeout|.
   virtual void RunEventLoopOnce(TimeDelta default_timeout) = 0;
+
+  // Returns true after Stop() has been called.
+  virtual bool IsQuitting() = 0;
 };
+
 }  // namespace base
 
 #endif  // BASE_IO_EVENT_LOOP_H_

@@ -71,14 +71,17 @@ add_library(${PROJECT_NAME} STATIC
   units/timestamp.cc
   hex_helper.cc
   string_utils.cc
-  task_queue/task_queue_base.cc
-  task_queue/task_queue_stdlib.cc
-  task_queue/task_queue_factory.cc
+  # task_queue/task_queue_stdlib.cc
+  # task_queue/task_queue_factory.cc
+)
+
+target_sources(${PROJECT_NAME} PRIVATE
+  io/task_queue_base.cc
+  io/executor.cc
 )
 
 if(WIN32)
   target_sources(${PROJECT_NAME} PRIVATE
-    task_queue/task_queue_win.cc
     io/event_loop_win.cc
   )
 endif()
@@ -88,7 +91,7 @@ target_sources(${PROJECT_NAME} PRIVATE
   ip_address_family.cc
   ip_address.cc
   socket_address.cc
-  io/socket.cc
+  socket.cc
 )
 
 if(APPLE)
@@ -134,7 +137,7 @@ if(MSVC)
     INTERFACE /wd4127 /wd4100
   )
 
-  target_link_libraries(${PROJECT_NAME} PUBLIC winmm.lib)
+  target_link_libraries(${PROJECT_NAME} PUBLIC winmm.lib ws2_32.lib)
   
 else()
   # GCC / Clang: enable common warnings and treat as errors.

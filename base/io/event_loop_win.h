@@ -7,12 +7,12 @@
 // clang formating would change include order.
 //   1. <winsock2.h> must precede <windows.h> to avoid winsock/winsock2 conflicts.
 //   2. <mmsystem.h> requires <windows.h> to have been included first.
-#include "task_queue/multimedia_timer.h"
+#include "multimedia_timer.h"
 // clang-format on
 #include "checks.h"
 #include "event_loop.h"
 #include "mutex.h"
-#include "task_queue/delayed_task_info.h"
+#include "delayed_task_info.h"
 #include "units/timestamp.h"
 
 namespace base {
@@ -42,17 +42,24 @@ class EventLoopWin : public EventLoop {
   // most |default_timeout|.
   void RunEventLoopOnce(TimeDelta default_timeout) override;
 
+  void SetCurrentThread() override;
+
   void WakeUp() override { ::WSASetEvent(wakeup_ev_); }
 
  protected:
+  bool IsQuitting() override { return stop_.load(std::memory_order_acquire); }
+
+  void Stop() override {
+    stop_.store(true, std::memory_order_release);
+    WakeUp();
+  }
+
   void PostTaskImpl(absl::AnyInvocable<void() &&> task,
-                    const PostTaskTraits& traits,
                     const Location& location) override;
 
   void PostDelayedTaskImpl(absl::AnyInvocable<void() &&> task,
                            TimeDelta delay,
                            std::optional<Timestamp> start_time,
-                           const PostDelayedTaskTraits& traits,
                            const Location& location) override;
 
   // Drains pending_ and runs all queued tasks (called on WSA_WAKEUP_EVENT).
@@ -85,10 +92,9 @@ class EventLoopWin : public EventLoop {
   };
   std::unordered_map<SocketFd, SocketRegistration> registered_sockets_;
 
-  using DelayedTaskList =
-      std::priority_queue<base::DelayedTaskInfo,
-                          std::vector<base::DelayedTaskInfo>,
-                          std::greater<base::DelayedTaskInfo>>;
+  using DelayedTaskList = std::priority_queue<DelayedTaskInfo,
+                                              std::vector<DelayedTaskInfo>,
+                                              std::greater<DelayedTaskInfo>>;
 
   // Since priority_queue<> by default orders items in terms of
   // largest->smallest, using std::less<>, and we want smallest->largest,
@@ -98,6 +104,11 @@ class EventLoopWin : public EventLoop {
   Mutex pending_lock_;
   std::queue<absl::AnyInvocable<void() &&>> pending_;
   bool has_artificial_events_pending_ = false;
+  std::atomic<bool> attached_;
+  std::atomic<bool> stop_;
+  // Holds the current-task-queue registration for the lifetime of the thread.
+  // Set by SetCurrentThread(); destroyed when EventLoopWin is destroyed.
+  std::optional<CurrentTaskQueueSetter> current_queue_setter_;
 };
 
 }  // namespace base
