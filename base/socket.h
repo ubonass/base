@@ -1,5 +1,5 @@
-#ifndef BAESE_IO_SOCKET_H_
-#define BAESE_IO_SOCKET_H_
+#ifndef BAESE_SOCKET_H_
+#define BAESE_SOCKET_H_
 
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
@@ -139,4 +139,4 @@ absl::Status Close(SocketFd fd);
 
 }  // namespace base
 
-#endif  // BAESE_IO_SOCKET_H_
+#endif  // BASE_SOCKET_H_

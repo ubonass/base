@@ -1,5 +1,5 @@
-﻿#ifndef BASE_IO_SOCKET_INTERNAL_H_
-#define BASE_IO_SOCKET_INTERNAL_H_
+﻿#ifndef BASE_SOCKET_INTERNAL_H_
+#define BASE_SOCKET_INTERNAL_H_
 
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
@@ -68,4 +68,4 @@ inline socklen_t GetAddrlen(IpAddressFamily family) {
 
 }  // namespace base
 
-#endif  // BASE_IO_SOCKET_INTERNAL_H_
+#endif  // BASE_SOCKET_INTERNAL_H_
