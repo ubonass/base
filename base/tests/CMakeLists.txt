@@ -69,6 +69,20 @@ target_link_libraries(type_reflect_test
     ${PROJECT_NAME}
 )
 
+add_executable(socket_test
+  socket_test.cc
+)
+
+target_link_libraries(socket_test
+  PRIVATE
+    GTest::gtest_main
+    ${PROJECT_NAME}
+)
+
+if(WIN32)
+  target_link_libraries(socket_test PRIVATE ws2_32)
+endif()
+
 include(GoogleTest)
 
 set(TEST_EXECUTABLES
@@ -76,6 +90,7 @@ set(TEST_EXECUTABLES
   event_test
   task_queue_test
   type_reflect_test
+  socket_test
 )
 
 # display the tests in a "tests" folder in IDEs that support it (e.g. Visual Studio)
