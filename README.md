@@ -80,7 +80,13 @@ cmake --build build_x64 --config Debug
 - 打开解决方案：`build_x64\hook_toolkit.sln`（或对应 build 目录下的 `.sln`）。在 VS 中选择平台与配置后构建。
 - 如果使用第三方依赖（如 Detours），首次配置会从 `cmake/` 中集成或从子模块/下载目录构建，确保网络与依赖路径可用。
 
-5) 常见问题
+5) Linux下配置
+ - 
+```
+cmake --build build -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+```
+
+6) 常见问题
 
 - 如果需要强制 32-bit/64-bit，但使用的是单配置生成器，请确保指定的编译器本身是目标位宽（或使用 `-m32`/`-m64`）。
 - Visual Studio 生成器使用 `-A Win32` / `-A x64` 来指定平台；不要传 `x86` 到 `-A`。
