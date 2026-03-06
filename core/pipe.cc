@@ -61,10 +61,10 @@ class ScopedHandle {
 // Construction / destruction
 // ---------------------------------------------------------------------------
 
-Pipe::Pipe(std::string_view base_name, Direction direction)
+Pipe::Pipe(std::string_view base_name, Type type)
     : base_name_(base_name),
       pipe_path_(MakePipePath(base_name)),
-      direction_(direction),
+      type_(type),
       write_event_(::CreateEvent(nullptr,
                                  /*bManualReset=*/FALSE,
                                  /*bInitialState=*/FALSE,
@@ -73,10 +73,13 @@ Pipe::Pipe(std::string_view base_name, Direction direction)
 
 Pipe::~Pipe() {
   Close();
-  if (write_event_)
+  if (write_event_) {
     ::CloseHandle(write_event_);
-  if (read_event_)
+  }
+
+  if (read_event_) {
     ::CloseHandle(read_event_);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -84,12 +87,30 @@ Pipe::~Pipe() {
 // ---------------------------------------------------------------------------
 
 bool Pipe::WaitForClient(base::Event* ready_signal) {
+  // ── Step 1: Guard entry ──────────────────────────────────────────────────
+  // Acquire the internal mutex for the duration of this function (with the
+  // exception of the blocking wait below where we release it intentionally).
+  // CanConnect() returns true only when state_ is kUninitialized, kPeerClosed,
+  // or kClosed, i.e. the Pipe object is not already in use.  This prevents
+  // two concurrent callers from both reaching CreateNamedPipeHandle().
   base::MutexLock guard(&lock_);
   if (!CanConnect()) {
     LOGE("Cannot wait for client: pipe [{}] is already in use", base_name_);
     return false;
   }
 
+  // ── Step 2: Create the server-side named-pipe kernel object ─────────────
+  // CreateNamedPipeW allocates a new pipe instance in the kernel under the
+  // path \\.\pipe\<base_name>.  This is analogous to socket() + bind() +
+  // listen() in TCP — the endpoint exists and is addressable, but no client
+  // has connected yet.
+  //
+  // FILE_FLAG_OVERLAPPED is essential: without it every subsequent ReadFile /
+  // WriteFile would block the calling thread and CancelIoEx would not work.
+  // PIPE_TYPE_MESSAGE | PIPE_READMODE_MESSAGE forces message-boundary mode so
+  // a single WriteFile on one end matches a single ReadFile on the other.
+  // PIPE_UNLIMITED_INSTANCES allows the same pipe name to have many concurrent
+  // server-side handles (one per accepted client in ServerThread).
   HANDLE pipe = CreateNamedPipeHandle();
   if (pipe == INVALID_HANDLE_VALUE) {
     LOGE("Failed to create named pipe [{}]: {}", base_name_,
@@ -97,13 +118,38 @@ bool Pipe::WaitForClient(base::Event* ready_signal) {
     return false;
   }
 
-  // Use a local overlapped event so Close() can cancel ConnectNamedPipe via
-  // CancelIoEx while we are blocked in WaitForSingleObject below.
+  // ── Step 3: Prepare a stack-local OVERLAPPED event ──────────────────────
+  // We need an event handle to pass to ConnectNamedPipe so the pending
+  // connection can be waited on and — crucially — cancelled via CancelIoEx.
+  //
+  // Why not reuse write_event_ / read_event_?  Those member events are reused
+  // across Write/Read calls on established connections.  If we reused one here
+  // and a previous call left it in a signalled state, WaitForSingleObject
+  // below would return immediately with a spurious success.  A fresh
+  // stack-local event is guaranteed to be unsignalled at entry and is
+  // destroyed (via ScopedHandle) when WaitForClient returns, leaving no
+  // residual state for the next call.
   ScopedHandle event_guard(::CreateEvent(nullptr, /*bManualReset=*/FALSE,
                                          /*bInitialState=*/FALSE, nullptr));
+  if (!event_guard.get()) {
+    LOGE("Failed to create overlapped event for pipe [{}]: {}", base_name_,
+         FormatLastError(::GetLastError()));
+    ::CloseHandle(pipe);
+    return false;
+  }
   OVERLAPPED ov = {};
   ov.hEvent = event_guard.get();
 
+  // ── Step 4: Issue the async ConnectNamedPipe ─────────────────────────────
+  // ConnectNamedPipe is the named-pipe equivalent of accept() in TCP.  With
+  // an overlapped OVERLAPPED it returns immediately and completes later.
+  //
+  // Three possible outcomes (all treated as non-fatal here):
+  //   ERROR_IO_PENDING     — normal async path: no client yet, we will wait.
+  //   ERROR_PIPE_CONNECTED — a client connected in the tiny window between
+  //                          CreateNamedPipeW (step 2) and this call.  The
+  //                          connection is already established; skip the wait.
+  //   anything else        — genuine failure; close the handle and bail out.
   BOOL ok = ::ConnectNamedPipe(pipe, &ov);
   DWORD error = ::GetLastError();
   bool pending = (ok == FALSE && error == ERROR_IO_PENDING);
@@ -116,40 +162,78 @@ bool Pipe::WaitForClient(base::Event* ready_signal) {
     return false;
   }
 
+  // ── Step 5: Publish the handle before blocking ───────────────────────────
+  // Assign handle_ *before* entering the wait so that if Close() is called
+  // from another thread it can reach the handle via CancelIoEx(handle_, ...).
+  // If we assigned it after the wait we would have a race: Close() might run
+  // first and find INVALID_HANDLE_VALUE, then we would block forever on a
+  // handle that nothing can cancel.
   handle_ = pipe;
 
-  if (!already_connected) {
-    if (ready_signal != nullptr) {
-      ready_signal->Set();
-    }
-    state_ = State::kListening;
-
-    if (pending) {
-      // Release lock_ so Close() can call CancelIoEx from another thread.
-      {
-        base::ScopedUnlock unlock(&lock_);
-        ::WaitForSingleObject(event_guard.get(), INFINITE);
-      }
-
-      DWORD unused = 0;
-      ok = ::GetOverlappedResult(handle_, &ov, &unused, FALSE);
-      error = ::GetLastError();
-
-      if (!ok && error == ERROR_OPERATION_ABORTED) {
-        LOGD("Pipe [{}] stopped waiting for client: Close() was called",
-             base_name_);
-        state_ = State::kUninitialized;
-        return false;
-      }
-      if (!ok) {
-        LOGE("Unexpected error waiting for client on pipe [{}]: {}", base_name_,
-             FormatLastError(error));
-        MarkDisconnected();
-        return false;
-      }
-    }
+  // ── Step 6: Signal ready and block (normal async path only) ──────────────
+  // Fast path: a client connected between CreateNamedPipeW and
+  // ConnectNamedPipe; the connection is already established — skip the wait
+  // entirely.
+  if (already_connected) {
+    state_ = State::kConnected;
+    return true;
   }
 
+  // Notify an in-process PipeClient that the server-side handle now exists
+  // and ConnectNamedPipe has been issued.  The client can now safely call
+  // Connect() (CreateFileW) — the kernel endpoint is visible.  Firing this
+  // signal *before* the blocking wait (not after) is the right moment:
+  //   • handle_ is already assigned (step 5), so the client's CreateFileW
+  //     will find the pipe and succeed without any retry.
+  //   • If we fired it after the wait, the client would have no signal to
+  //     wait on and would fall back to the 100 ms polling loop.
+  if (ready_signal) {
+    ready_signal->Set();
+  }
+  state_ = State::kListening;
+
+  // ── Step 6a: Release lock_ and block on the overlapped event ─────────────
+  // At this point pending is always true: already_connected exited early above,
+  // and any other ConnectNamedPipe error exited early in step 4.
+  // With an overlapped handle, ERROR_IO_PENDING is the only remaining outcome.
+  //
+  // We MUST release lock_ here.  If we held it while blocking, Close()
+  // (which also tries to acquire lock_) would deadlock: it cannot enter to
+  // call CancelIoEx, so the wait would never complete.
+  //
+  // The INFINITE timeout is intentional: the only two exit paths are a client
+  // connecting (kernel signals the event) or Close() calling CancelIoEx
+  // (completes the overlapped op with ERROR_OPERATION_ABORTED).
+  {
+    base::ScopedUnlock unlock(&lock_);
+    ::WaitForSingleObject(event_guard.get(), INFINITE);
+  }
+
+  // ── Step 6b: Retrieve the overlapped result ───────────────────────────────
+  // The event is already signalled so GetOverlappedResult returns immediately.
+  DWORD unused = 0;
+  ok = ::GetOverlappedResult(handle_, &ov, &unused, FALSE);
+  error = ::GetLastError();
+
+  // Close() called CancelIoEx while we were blocked — clean up and return
+  // false so ServerThread can check is_running_ and exit.
+  // State goes back to kUninitialized (not kPeerClosed): the handle is still
+  // open and will be closed by the Close() caller; we no longer own it.
+  if (!ok && error == ERROR_OPERATION_ABORTED) {
+    LOGD("Pipe [{}] stopped waiting for client: Close() was called",
+         base_name_);
+    state_ = State::kUninitialized;
+    return false;
+  }
+  if (!ok) {
+    LOGE("Unexpected error waiting for client on pipe [{}]: {}", base_name_,
+         FormatLastError(error));
+    MarkDisconnected();
+    return false;
+  }
+
+  // ── Step 7: Connection established ───────────────────────────────────────
+  // A client has completed the handshake; the pipe is ready for Read / Write.
   state_ = State::kConnected;
   return true;
 }
@@ -348,14 +432,14 @@ bool Pipe::FinishOverlapped(bool pending,
 
 HANDLE Pipe::CreateNamedPipeHandle() const {
   DWORD open_mode = FILE_FLAG_OVERLAPPED;
-  switch (direction_) {
-    case Direction::kRecvOnly:
+  switch (type_) {
+    case Type::kInbound:
       open_mode |= PIPE_ACCESS_INBOUND;
       break;
-    case Direction::kSendOnly:
+    case Type::kOutbound:
       open_mode |= PIPE_ACCESS_OUTBOUND;
       break;
-    case Direction::kBidirectional:
+    case Type::kDuplex:
       open_mode |= PIPE_ACCESS_DUPLEX;
       break;
   }
@@ -368,14 +452,14 @@ HANDLE Pipe::CreateNamedPipeHandle() const {
 HANDLE Pipe::OpenNamedPipeHandle() const {
   // Access flags are from the client's perspective (inverse of the server).
   DWORD access = 0;
-  switch (direction_) {
-    case Direction::kRecvOnly:
+  switch (type_) {
+    case Type::kInbound:
       access = GENERIC_WRITE;  // Server reads → client writes.
       break;
-    case Direction::kSendOnly:
+    case Type::kOutbound:
       access = GENERIC_READ;  // Server writes → client reads.
       break;
-    case Direction::kBidirectional:
+    case Type::kDuplex:
       access = GENERIC_READ | GENERIC_WRITE;
       break;
   }
@@ -397,13 +481,13 @@ PipeServer::~PipeServer() {
 }
 
 bool PipeServer::Start(std::string_view base_name,
-                       Pipe::Direction direction,
+                       Pipe::Type type,
                        ClientHandler handler) {
   base::MutexLock guard(&start_mutex_);
   R_ECHECK(handler != nullptr, false) << "PipeServer::Start: handler is null";
   R_ECHECK(!is_running_, false) << "PipeServer::Start: already running";
   base_name_ = base_name;
-  direction_ = direction;
+  type_ = type;
   handler_ = std::move(handler);
   is_running_ = true;
   server_thread_ = base::PlatformThread::SpawnJoinable(
@@ -433,7 +517,7 @@ void PipeServer::ServerThread() {
   LOGI("PipeServer [{}] started", base_name_);
 
   while (is_running_) {
-    auto pipe = std::make_shared<Pipe>(base_name_, direction_);
+    auto pipe = std::make_shared<Pipe>(base_name_, type_);
     {
       base::MutexLock guard(&pipe_list_mutex_);
       // Bug fix #2: double-check under the same lock that guards Stop().
@@ -472,7 +556,7 @@ void PipeServer::ServerThread() {
     base::PlatformThread::SpawnDetached(
         [handler_copy, name_copy, p = std::move(pipe), id]() mutable {
           LOGI("PipeServer [{}] instance {} connected", name_copy, id);
-          handler_copy(*p, id);
+          handler_copy(p, id);
         },
         thread_name);
   }
@@ -493,7 +577,7 @@ PipeClient::~PipeClient() {
 }
 
 bool PipeClient::Start(std::string_view base_name,
-                       Pipe::Direction direction,
+                       Pipe::Type type,
                        base::Event* server_ready,
                        Handler handler) {
   base::MutexLock guard(&start_mutex_);
@@ -502,7 +586,7 @@ bool PipeClient::Start(std::string_view base_name,
   R_ECHECK(handler != nullptr, false) << "PipeClient::Start: handler is null";
   R_ECHECK(!is_running_, false) << "PipeClient::Start: already running";
   base_name_ = base_name;
-  direction_ = direction;
+  type_ = type;
   server_ready_event_ = server_ready;
   handler_ = std::move(handler);
   is_running_ = true;
@@ -546,7 +630,7 @@ void PipeClient::ClientThread() {
       if (!is_running_) {
         break;
       }
-      pipe_.emplace(base_name_, direction_);
+      pipe_.emplace(base_name_, type_);
     }
 
     if (!pipe_->Connect(/*server_expected=*/false)) {

@@ -79,7 +79,7 @@ int main() {
   // server_ready is nullptr: the server lives in a separate process, so
   // PipeClient will retry Connect() with a short back-off until it succeeds.
   bool ok = client.Start(
-      "AegixDemo", core::Pipe::Direction::kBidirectional,
+      "AegixDemo", core::Pipe::Type::kDuplex,
       /*server_ready=*/nullptr, [&done](core::Pipe& pipe) -> bool {
         LOGI("[Client] Connected to server!");
 

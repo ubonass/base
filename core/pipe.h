@@ -28,11 +28,11 @@ namespace core {
 // Concurrent calls to the same I/O method are not supported.
 class Pipe {
  public:
-  // Direction of data flow as seen from the server side.
-  enum class Direction : uint8_t {
-    kRecvOnly,       // Server reads only  (client writes).
-    kSendOnly,       // Server writes only (client reads).
-    kBidirectional,  // Both sides read and write.
+  // Type of data flow as seen from the server side.
+  enum class Type : uint8_t {
+    kInbound,   // Server reads only  (client writes).
+    kOutbound,  // Server writes only (client reads).
+    kDuplex,    // Both sides read and write.
   };
 
   // Lifecycle state of the pipe handle.
@@ -48,7 +48,7 @@ class Pipe {
 
   // `base_name` is the logical pipe name (e.g. "MyApp"); the full UNC path
   // \\.\pipe\<base_name> is built internally.
-  explicit Pipe(std::string_view base_name, Direction direction);
+  explicit Pipe(std::string_view base_name, Type type);
   Pipe(const Pipe&) = delete;
   Pipe& operator=(const Pipe&) = delete;
   ~Pipe();
@@ -132,7 +132,7 @@ class Pipe {
   // ---- Identity -----------------------------------------------------------
   const std::string base_name_;   // Logical name, e.g. "MyApp".
   const std::wstring pipe_path_;  // Full UNC path: \\.\pipe\<base_name>.
-  const Direction direction_;
+  const Type type_;
 
   // ---- Pipe handle --------------------------------------------------------
   HANDLE handle_ = INVALID_HANDLE_VALUE;
@@ -166,7 +166,7 @@ class PipeServer {
   // Launches the accept loop. Returns false if already running or arguments
   // are invalid.
   NODISCARD bool Start(std::string_view base_name,
-                       Pipe::Direction direction,
+                       Pipe::Type type,
                        ClientHandler handler);
 
   // Stops the accept loop, closes all active pipes, and waits for the server
@@ -185,7 +185,7 @@ class PipeServer {
 
   base::Mutex start_mutex_;
   std::string base_name_;
-  Pipe::Direction direction_ = Pipe::Direction::kBidirectional;
+  Pipe::Type type_ = Pipe::Type::kDuplex;
   ClientHandler handler_;
 
   base::Mutex pipe_list_mutex_;
@@ -225,7 +225,7 @@ class PipeClient {
   // where the server lives in a separate process (the client will retry with
   // a short back-off until the server is available).
   NODISCARD bool Start(std::string_view base_name,
-                       Pipe::Direction direction,
+                       Pipe::Type type,
                        base::Event* server_ready,
                        Handler handler);
 
@@ -240,7 +240,7 @@ class PipeClient {
 
   base::Mutex start_mutex_;
   std::string base_name_;
-  Pipe::Direction direction_ = Pipe::Direction::kBidirectional;
+  Pipe::Type type_ = Pipe::Type::kDuplex;
   base::Event* server_ready_event_ = nullptr;  // non-owning
   Handler handler_;
 

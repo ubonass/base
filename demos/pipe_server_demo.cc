@@ -85,7 +85,7 @@ int main() {
 
   core::PipeServer server;
 
-  bool ok = server.Start("AegixDemo", core::Pipe::Direction::kBidirectional,
+  bool ok = server.Start("AegixDemo", core::Pipe::Type::kDuplex,
                          [](core::Pipe& pipe, uint32_t instance_id) {
                            LOGI("[Server] Client {} connected", instance_id);
 
