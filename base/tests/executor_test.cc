@@ -148,7 +148,7 @@ TEST(ExecutorTest, PostDelayedAfterDestruct) {
                          TimeDelta::Millis(100));
   // Destroy the queue (auto-stops the executor).
   queue = nullptr;
-  // Task should be deleted (the cleanup fires when DelayedTaskInfo is dropped).
+  // Task should be deleted (the cleanup fires when DelayedTask is dropped).
   EXPECT_TRUE(deleted.Wait(TimeDelta::Seconds(1)));
   // Task should NOT have run (loop exited before the 100 ms timer fired).
   EXPECT_FALSE(run.Wait(TimeDelta::Zero()));

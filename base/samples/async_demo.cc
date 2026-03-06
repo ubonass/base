@@ -1,4 +1,4 @@
-#include <chrono>
+﻿#include <chrono>
 #include <iostream>
 #include <string>
 #include <thread>
@@ -32,7 +32,7 @@ long long ElapsedMs(TimePoint t0) {
 // A trailing sync_call() acts as a barrier so the demo output is
 // orderly, but the tasks themselves ran asynchronously.
 // ================================================================
-static void Demo1_AsyncCallImmediate(base::TaskQueueBase& queue) {
+static void Demo1_AsyncCallImmediate(base::Executor& queue) {
   std::cout << "\n=== Demo 1: async_call — immediate fire-and-forget ===\n";
 
   for (int i = 1; i <= 5; ++i) {
@@ -53,7 +53,7 @@ static void Demo1_AsyncCallImmediate(base::TaskQueueBase& queue) {
 // Schedules tasks with different delays via PostDelayedTask.
 // The main thread waits long enough for every task to fire.
 // ================================================================
-static void Demo2_AsyncCallDelayed(base::TaskQueueBase& queue) {
+static void Demo2_AsyncCallDelayed(base::Executor& queue) {
   std::cout << "\n=== Demo 2: async_call — delayed fire-and-forget ===\n";
 
   const TimePoint t0 = Clock::now();
@@ -95,7 +95,7 @@ static void Demo2_AsyncCallDelayed(base::TaskQueueBase& queue) {
 // then delivers the return value back to the caller.
 // Works for any return type (including void).
 // ================================================================
-static void Demo3_SyncCallReturnValue(base::TaskQueueBase& queue) {
+static void Demo3_SyncCallReturnValue(base::Executor& queue) {
   std::cout
       << "\n=== Demo 3: sync_call — synchronous call with return value ===\n";
 
@@ -125,7 +125,7 @@ static void Demo3_SyncCallReturnValue(base::TaskQueueBase& queue) {
 // A common pattern: post several async tasks, then use sync_call
 // to wait until they have all completed before proceeding.
 // ================================================================
-static void Demo4_SyncCallBarrier(base::TaskQueueBase& queue) {
+static void Demo4_SyncCallBarrier(base::Executor& queue) {
   std::cout << "\n=== Demo 4: sync_call — barrier / fence ===\n";
 
   for (int i = 1; i <= 3; ++i) {
@@ -151,7 +151,7 @@ static void Demo4_SyncCallBarrier(base::TaskQueueBase& queue) {
 // deadlock (posting to self and blocking while already occupying
 // the queue's execution slot).
 // ================================================================
-static void Demo5_DeadlockProtection(base::TaskQueueBase& queue) {
+static void Demo5_DeadlockProtection(base::Executor& queue) {
   std::cout
       << "\n=== Demo 5: sync_call — same-thread deadlock protection ===\n";
 
@@ -180,7 +180,7 @@ static void Demo5_DeadlockProtection(base::TaskQueueBase& queue) {
 // running on a specific task queue.  Useful for DCHECKs and for
 // conditional logic that must only run on a designated thread.
 // ================================================================
-static void Demo6_IsCurrent(base::TaskQueueBase& queue) {
+static void Demo6_IsCurrent(base::Executor& queue) {
   std::cout << "\n=== Demo 6: IsCurrent — queue identity check ===\n";
 
   std::cout << "  [main]  IsCurrent() from main thread: "

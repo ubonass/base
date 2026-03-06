@@ -24,7 +24,7 @@
 #include "absl/functional/any_invocable.h"
 #include "absl/strings/string_view.h"
 #include "checks.h"
-#include "delayed_task_info.h"
+#include "delayed_task.h"
 #include "event.h"
 #include "logging.h"
 #include "mutex.h"
@@ -107,10 +107,11 @@ class TaskQueueWin : public TaskQueueBase {
   // Since priority_queue<> by defult orders items in terms of
   // largest->smallest, using std::less<>, and we want smallest->largest,
   // we would like to use std::greater<> here.
-  std::priority_queue<DelayedTaskInfo,
-                      std::vector<DelayedTaskInfo>,
-                      std::greater<DelayedTaskInfo>>
+  std::priority_queue<DelayedTask,
+                      std::vector<DelayedTask>,
+                      std::greater<DelayedTask>>
       timer_tasks_;
+  uint64_t next_sequence_num_ = 0;
   UINT_PTR timer_id_ = 0;
   PlatformThread thread_;
   Mutex pending_lock_;
@@ -169,7 +170,7 @@ void TaskQueueWin::PostDelayedTaskImpl(absl::AnyInvocable<void() &&> task,
     delay -= (now - *start_time);
   }
 
-  auto* task_info = new DelayedTaskInfo(delay, std::move(task));
+  auto* task_info = new DelayedTask(now + delay, next_sequence_num_++, std::move(task));
   CHECK(thread_.GetHandle() != std::nullopt);
   if (!::PostThreadMessage(GetThreadId(*thread_.GetHandle()),
                            WM_QUEUE_DELAYED_TASK, 0,
@@ -249,8 +250,8 @@ bool TaskQueueWin::ProcessQueuedMessages() {
     if (!msg.hwnd) {
       switch (msg.message) {
         case WM_QUEUE_DELAYED_TASK: {
-          std::unique_ptr<DelayedTaskInfo> info(
-              reinterpret_cast<DelayedTaskInfo*>(msg.lParam));
+          std::unique_ptr<DelayedTask> info(
+              reinterpret_cast<DelayedTask*>(msg.lParam));
           bool need_to_schedule_timers =
               timer_tasks_.empty() ||
               timer_tasks_.top().due_time() > info->due_time();

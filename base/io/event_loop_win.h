@@ -1,5 +1,6 @@
 ﻿#ifndef BASE_IO_EVENT_LOOP_WIN_H_
 #define BASE_IO_EVENT_LOOP_WIN_H_
+#include <cstdint>
 #include <queue>
 #include <unordered_map>
 #include <vector>
@@ -10,10 +11,11 @@
 #include "multimedia_timer.h"
 // clang-format on
 #include "checks.h"
+#include "delayed_task.h"
 #include "event_loop.h"
 #include "mutex.h"
-#include "delayed_task_info.h"
 #include "units/timestamp.h"
+
 
 namespace base {
 
@@ -92,9 +94,9 @@ class EventLoopWin : public EventLoop {
   };
   std::unordered_map<SocketFd, SocketRegistration> registered_sockets_;
 
-  using DelayedTaskList = std::priority_queue<DelayedTaskInfo,
-                                              std::vector<DelayedTaskInfo>,
-                                              std::greater<DelayedTaskInfo>>;
+  using DelayedTaskList = std::priority_queue<DelayedTask,
+                                              std::vector<DelayedTask>,
+                                              std::greater<DelayedTask>>;
 
   // Since priority_queue<> by default orders items in terms of
   // largest->smallest, using std::less<>, and we want smallest->largest,
@@ -102,6 +104,7 @@ class EventLoopWin : public EventLoop {
   DelayedTaskList timer_tasks_;
 
   Mutex pending_lock_;
+  uint64_t next_sequence_num_ = 0;
   std::queue<absl::AnyInvocable<void() &&>> pending_;
   bool has_artificial_events_pending_ = false;
   std::atomic<bool> attached_;

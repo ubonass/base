@@ -178,26 +178,19 @@ void EventLoopWin::PostDelayedTaskImpl(absl::AnyInvocable<void() &&> task,
                                        TimeDelta delay,
                                        std::optional<Timestamp> start_time,
                                        const Location& location) {
-  if (delay <= TimeDelta::Zero()) {
-    PostTask(std::move(task));
-    return;
+  Timestamp now = CurrentTimestamp();
+  if (start_time && now > *start_time) {
+    delay -= (now - *start_time);
   }
 
-  auto now = CurrentTimestamp();
-  if (start_time && now > *start_time) {
-    // Adjust the delay to account for time already elapsed since start_time.
-    delay = delay - (now - *start_time);
-    if (delay <= TimeDelta::Zero()) {
-      // The task is already overdue; treat it as an immediate task.
-      PostTask(std::move(task));
-      return;
-    }
-    delay = delay.RoundUpTo(TimeDelta::Millis(1));
+  if (delay <= TimeDelta::Zero()) {
+    PostTaskImpl(std::move(task), location);
+    return;
   }
 
   {
     MutexLock lock(&pending_lock_);
-    timer_tasks_.emplace(delay, std::move(task));
+    timer_tasks_.emplace(now + delay, next_sequence_num_++, std::move(task));
   }
   // Wake the event loop so ScheduleNextTimer() can re-arm for the new task.
   WakeUp();
@@ -235,15 +228,14 @@ void EventLoopWin::ProcessTimerTasksUpTo(Timestamp now) {
 
   // Extract all due tasks under the lock, then run them outside the lock so
   // that tasks may safely post further tasks (or cancel this event loop).
-  std::vector<DelayedTaskInfo> due;
+  std::vector<DelayedTask> due;
   {
     MutexLock lock(&pending_lock_);
     while (!timer_tasks_.empty() && timer_tasks_.top().due_time() <= now) {
       // priority_queue::top() returns const T&; we const_cast because
-      // DelayedTaskInfo::task_ is declared mutable and the element is about
+      // DelayedTask::task_ is declared mutable and the element is about
       // to be popped anyway.
-      due.push_back(
-          std::move(const_cast<DelayedTaskInfo&>(timer_tasks_.top())));
+      due.push_back(std::move(const_cast<DelayedTask&>(timer_tasks_.top())));
       timer_tasks_.pop();
     }
   }
