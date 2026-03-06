@@ -58,6 +58,16 @@ else()
   include(gtest)
 endif()
 
+# libevent is only used on non-Windows platforms (Linux / macOS).
+if(NOT WIN32)
+  option(BASE_LIBEVENT_EXTERNAL "Use externally provided libevent instead of FetchContent" OFF)
+  if(BASE_LIBEVENT_EXTERNAL)
+    message(STATUS "[base] libevent: using external installation")
+  else()
+    include(libevent)
+  endif()
+endif()
+
 add_library(${PROJECT_NAME} STATIC
   logging.cc
   checks.cc
@@ -83,6 +93,10 @@ target_sources(${PROJECT_NAME} PRIVATE
 if(WIN32)
   target_sources(${PROJECT_NAME} PRIVATE
     io/event_loop_win.cc
+  )
+else()
+  target_sources(${PROJECT_NAME} PRIVATE
+    io/event_loop_libevent.cc
   )
 endif()
 
@@ -120,6 +134,15 @@ target_link_libraries(${PROJECT_NAME}
     absl::statusor         # io/socket.cc: absl::StatusOr
     absl::flat_hash_set    # io/socket.cc: absl::flat_hash_set
 )
+
+if(NOT WIN32)
+  target_link_libraries(${PROJECT_NAME}
+    PUBLIC
+      event_core             # io/event_loop_libevent.cc: event_base, evtimer, etc.
+      event_pthreads         # io/event_loop_libevent.cc: evthread_use_pthreads()
+      absl::node_hash_map    # io/event_loop_libevent.h: RegistrationMap
+  )
+endif()
 
 if(WIN32)
   # NOMINMAX: prevent windows.h from defining min/max macros, which would

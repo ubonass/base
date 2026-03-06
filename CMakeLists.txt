@@ -27,6 +27,10 @@ include(absl)   # Google Abseil
 include(fmt)    # {fmt} formatting library
 include(gtest)  # Google Test
 
+if(NOT WIN32)
+  include(libevent)  # libevent I/O event loop (Linux / macOS)
+endif()
+
 # Expose the repo root as an include path so sub-projects can use
 # project-relative #include paths (e.g. #include "base/logging.h").
 include_directories(${CMAKE_CURRENT_SOURCE_DIR})
@@ -40,6 +44,9 @@ include_directories(${CMAKE_CURRENT_SOURCE_DIR})
 set(BASE_ABSL_EXTERNAL ON)
 set(BASE_FMT_EXTERNAL  ON)
 set(BASE_GTEST_EXTERNAL ON)
+if(NOT WIN32)
+  set(BASE_LIBEVENT_EXTERNAL ON)
+endif()
 add_subdirectory(base)
 
 # 'hooking' is Windows-only. It also shares the top-level GTest build so

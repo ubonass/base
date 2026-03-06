@@ -3,6 +3,8 @@
 #include "checks.h"
 #if defined(_WIN32)
 #include "event_loop_win.h"
+#else
+#include "event_loop_libevent.h"
 #endif
 
 namespace base {
@@ -15,8 +17,9 @@ namespace {
 std::unique_ptr<EventLoop> CreateEventLoop() {
 #if defined(_WIN32)
   return std::make_unique<EventLoopWin>();
+#else
+  return std::make_unique<LibeventEventLoop>(false);
 #endif
-  return nullptr;
 }
 
 }  // namespace
