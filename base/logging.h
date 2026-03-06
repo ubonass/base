@@ -129,4 +129,24 @@ void logTrace(fmt::format_string<Args...> fmt_str, Args&&... args) {
         level, _cnt.fetch_add(1, std::memory_order_relaxed) < (n)); \
   }()
 
+#define LOGD_IF(condition, ...)  \
+  if (condition) {               \
+    base::logDebug(__VA_ARGS__); \
+  }
+
+#define LOGI_IF(condition, ...) \
+  if (condition) {              \
+    base::logInfo(__VA_ARGS__); \
+  }
+
+#define LOGW_IF(condition, ...)    \
+  if (condition) {                 \
+    base::logWarning(__VA_ARGS__); \
+  }
+
+#define LOGE_IF(condition, ...)  \
+  if (condition) {               \
+    base::logError(__VA_ARGS__); \
+  }
+
 #endif  // BASE_LOGGING_H

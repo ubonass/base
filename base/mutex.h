@@ -91,6 +91,24 @@ class ReaderMutexLock final {
   Mutex* mutex_;
 };
 
+// RAII helper that temporarily releases a Mutex, then reacquires it on
+// destruction. Use inside a base::MutexLock scope to yield the lock during a
+// blocking OS wait without losing RAII safety on early returns.
+//
+//   MutexLock guard(&lock_);
+//   // ... set up I/O ...
+//   { ScopedUnlock unlock(&lock_); ::WaitForSingleObject(ev, INFINITE); }
+//   // lock_ is held again here
+class ScopedUnlock {
+ public:
+  explicit ScopedUnlock(Mutex* mutex) : mutex_(mutex) { mutex_->Unlock(); }
+  ~ScopedUnlock() { mutex_->Lock(); }
+  ScopedUnlock(const ScopedUnlock&) = delete;
+  ScopedUnlock& operator=(const ScopedUnlock&) = delete;
+ private:
+  Mutex* mutex_;
+};
+
 }  // namespace base
 
 #endif  // BASE_SYNCHRONIZATION_MUTEX_H_
