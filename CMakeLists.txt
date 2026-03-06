@@ -61,6 +61,7 @@ if(WIN32)
   add_subdirectory(hooking)
   add_subdirectory(core)
   add_subdirectory(injection)
+  add_subdirectory(demos)
 endif()
 
 # ============================================================

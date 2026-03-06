@@ -9,6 +9,12 @@ add_library(${PROJECT_NAME} STATIC
   utility.cc
 )
 
+if(WIN32)
+  target_sources(${PROJECT_NAME} PRIVATE
+    pipe.cc
+  )
+endif()
+
 # Consumers include as "core/env.h", so expose the parent directory.
 target_include_directories(${PROJECT_NAME} PUBLIC
   "${CMAKE_CURRENT_SOURCE_DIR}/.."
