@@ -58,7 +58,7 @@ int __CALLCONV CalleeForCaller_fake(int x)
 int CalleeForCaller(int x) { return x + 7; }
 
 DEF_WRAPPER(int, CalleeForCaller, int x) {
-  base::logInfo("CalleeForCaller_fake called with {}", x);
+  LOGI("CalleeForCaller_fake called with {}", x);
   if (CalleeForCaller_real) return CalleeForCaller_real(x);
   return 0;
 }

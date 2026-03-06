@@ -13,7 +13,9 @@
 namespace {
 std::string g_last_log;
 
-void CapturingCallback(base::LogLevel /*level*/, const char* msg, bool flush) {
+void CapturingCallback(base::LogLevel /*level*/, const char* /*file*/,
+                       int /*line*/, const char* /*func*/,
+                       const char* msg, bool /*flush*/) {
   g_last_log = msg ? msg : "";
 }
 }  // namespace

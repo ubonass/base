@@ -67,7 +67,7 @@ struct ExampleImpl : IExample {
 
 // fake 实现（注意使用 void* thisptr）
 DEF_WRAPPER(int, IExample_Foo, void* thisptr) {
-  base::logInfo("IExample_Foo_fake called");
+  LOGI("IExample_Foo_fake called");
   if (IExample_Foo_real) {
     auto real_fn = reinterpret_cast<int(__cdecl*)(void*)>(IExample_Foo_real);
     return real_fn(thisptr);
@@ -313,7 +313,7 @@ inst->Foo() 调用
 
 ```cpp
 DEF_WRAPPER(int, IExample_Foo, void* thisptr) {
-  base::logInfo("IExample_Foo_fake called");
+  LOGI("IExample_Foo_fake called");
   if (IExample_Foo_real) {
     // 必须 cast 回与目标 ABI 匹配的签名
     auto real_fn = reinterpret_cast<int(__cdecl*)(void*)>(IExample_Foo_real);

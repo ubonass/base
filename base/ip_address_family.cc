@@ -19,7 +19,7 @@ int ToPlatformAddressFamily(IpAddressFamily family) {
     case IpAddressFamily::IP_UNSPEC:
       return AF_UNSPEC;
     default:
-      logWarning("Invalid IpAddressFamily {}", static_cast<int32_t>(family));
+      LOGW("Invalid IpAddressFamily {}", static_cast<int32_t>(family));
       return AF_UNSPEC;
   }
 }
@@ -33,7 +33,7 @@ IpAddressFamily FromPlatformAddressFamily(int family) {
     case AF_UNSPEC:
       return IpAddressFamily::IP_UNSPEC;
     default:
-      logWarning("Invalid platform address family int {}", family);
+      LOGW("Invalid platform address family int {}", family);
       return IpAddressFamily::IP_UNSPEC;
   }
 }

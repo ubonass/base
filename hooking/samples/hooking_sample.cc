@@ -29,13 +29,21 @@ const char* ToString(base::LogLevel level) {
 // A simple log callback that writes formatted messages to stdout.
 //
 // Parameters:
-// - `level`: severity of the message (info/warning/error).
-// - `message`: pre-formatted, null-terminated C string provided by
-//   `base` logging helpers (e.g. `logInfo`, `logError`).
+// - `level`: severity of the message.
+// - `file`: source filename (basename only), or "" if not available.
+// - `line`: source line number, or 0 if not available.
+// - `func`: enclosing function name, or "" if not available.
+// - `message`: the log message text.
 //
 // This callback is registered with `base::SetLogCallback` in `main`.
-void ConsoleLogger(base::LogLevel level, const char* message, bool flush) {
-  std::cout << "[hook_core][" << ToString(level) << "] " << message << '\n';
+void ConsoleLogger(base::LogLevel level, const char* file, int line,
+                   const char* func, const char* message, bool /*flush*/) {
+  if (file && file[0]) {
+    std::cout << "[hook_core][" << ToString(level) << "] (" << file << ":"
+              << line << " " << func << "): " << message << '\n';
+  } else {
+    std::cout << "[hook_core][" << ToString(level) << "] " << message << '\n';
+  }
 }
 
 constexpr DWORD kSleepCapMs = 500;
@@ -50,7 +58,7 @@ constexpr DWORD kSleepCapMs = 500;
 //
 // Behavior:
 // - Clamp any requested sleep above `kSleepCapMs` down to that cap.
-// - Log the interception via `base::logInfo`.
+// - Log the interception via `LOGI`.
 // - If the original `Sleep` address is available in `Sleep_real`, call it
 //   with the (possibly) patched delay.
 //
@@ -61,8 +69,7 @@ constexpr DWORD kSleepCapMs = 500;
 DEF_WRAPPER(VOID, Sleep, DWORD dwMilliseconds) {
   const DWORD patchedDelay =
       (dwMilliseconds > kSleepCapMs) ? kSleepCapMs : dwMilliseconds;
-  base::logInfo("Sleep intercepted: {} ms -> {} ms", dwMilliseconds,
-                patchedDelay);
+  LOGI("Sleep intercepted: {} ms -> {} ms", dwMilliseconds, patchedDelay);
 
   if (Sleep_real != nullptr) {
     Sleep_real(patchedDelay);
@@ -81,7 +88,7 @@ int TargetFuncAddr(int x) {
 // Fake wrapper for `TargetFuncAddr` used by `TestHookByAddress*` tests.
 // Logs calls and forwards to `TargetFuncAddr_real` if available.
 DEF_WRAPPER(int, TargetFuncAddr, int x) {
-  base::logInfo("TargetFuncAddr_fake called with {}", x);
+  LOGI("TargetFuncAddr_fake called with {}", x);
   if (TargetFuncAddr_real) {
     return TargetFuncAddr_real(x);
   }
@@ -98,7 +105,7 @@ int CalleeForCaller(int x) {
 // Fake wrapper for `CalleeForCaller`. Demonstrates forwarding semantics and
 // basic logging inside a fake implementation.
 DEF_WRAPPER(int, CalleeForCaller, int x) {
-  base::logInfo("CalleeForCaller_fake called with {}", x);
+  LOGI("CalleeForCaller_fake called with {}", x);
   if (CalleeForCaller_real) {
     return CalleeForCaller_real(x);
   }
@@ -130,7 +137,7 @@ struct ExampleImpl : IExample {
 //   back to a compatible function signature. This cast is platform-dependent
 //   and assumes the target ABI uses a single `this` pointer parameter.
 DEF_WRAPPER(int, IExample_Foo, void* thisptr) {
-  base::logInfo("IExample_Foo_fake called");
+  LOGI("IExample_Foo_fake called");
   if (IExample_Foo_real) {
     // Call through the real function pointer by casting it to the expected
     // signature. This is best-effort and platform-dependent.
@@ -185,9 +192,9 @@ bool TestHookByAddress() {
   hooking::DllHooks hooks;
   HOOK_WRAPPER_BY_ADDRESS(hooks, TargetFuncAddr);
   bool ok = hooks.SetupHooks();
-  base::logInfo("TestHookByAddress: SetupHooks -> {}", ok);
+  LOGI("TestHookByAddress: SetupHooks -> {}", ok);
   int r = TargetFuncAddr(1);
-  base::logInfo("TargetFuncAddr(1) -> {}", r);
+  LOGI("TargetFuncAddr(1) -> {}", r);
   return ok;
 }
 
@@ -227,9 +234,9 @@ bool TestHookByAddressPtr() {
   hooking::DllHooks hooks;
   HOOK_WRAPPER_BY_ADDRESS_PTR(hooks, TargetFuncAddr, &TargetFuncAddr);
   bool ok = hooks.SetupHooks();
-  base::logInfo("TestHookByAddressPtr: SetupHooks -> {}", ok);
+  LOGI("TestHookByAddressPtr: SetupHooks -> {}", ok);
   int r = TargetFuncAddr(2);
-  base::logInfo("TargetFuncAddr(2) -> {}", r);
+  LOGI("TargetFuncAddr(2) -> {}", r);
   return ok;
 }
 
@@ -271,7 +278,7 @@ bool TestHookByName() {
   hooking::DllHooks hooks;
   HOOK_WRAPPER_BY_NAME(hooks, "kernel32.dll", Sleep);
   bool ok = hooks.SetupHooks();
-  base::logInfo("TestHookByName(Sleep): SetupHooks -> {}", ok);
+  LOGI("TestHookByName(Sleep): SetupHooks -> {}", ok);
   ::Sleep(10);
   return ok;
 }
@@ -317,7 +324,7 @@ bool TestHookByOrdinal() {
   constexpr unsigned int kOrdinal = 1;  // likely invalid, kept as example
   HOOK_WRAPPER_BY_ORDINAL(hooks, "kernel32.dll", kOrdinal, Sleep);
   bool ok = hooks.SetupHooks();
-  base::logInfo("TestHookByOrdinal: SetupHooks -> {}", ok);
+  LOGI("TestHookByOrdinal: SetupHooks -> {}", ok);
   return ok;
 }
 
@@ -371,9 +378,9 @@ bool TestHookByCallerFunction() {
   HOOK_WRAPPER_BY_CALLER_FUNCTION(hooks, std::move(callerFinder),
                                   CalleeForCaller);
   bool ok = hooks.SetupHooks();
-  base::logInfo("TestHookByCallerFunction: SetupHooks -> {}", ok);
+  LOGI("TestHookByCallerFunction: SetupHooks -> {}", ok);
   int r = CallerFunctionForFinder();
-  base::logInfo("CallerFunctionForFinder() -> {}", r);
+  LOGI("CallerFunctionForFinder() -> {}", r);
   return ok;
 }
 
@@ -411,9 +418,9 @@ bool TestHookByVTable() {
   IExample* inst = &example_impl;
   HOOK_WRAPPER_BY_VTABLE(hooks, inst, &IExample::Foo, IExample_Foo);
   bool ok = hooks.SetupHooks();
-  base::logInfo("TestHookByVTable: SetupHooks -> {}", ok);
+  LOGI("TestHookByVTable: SetupHooks -> {}", ok);
   int r = inst->Foo();
-  base::logInfo("inst->Foo() -> {}", r);
+  LOGI("inst->Foo() -> {}", r);
   return ok;
 }
 
@@ -448,7 +455,7 @@ bool TestHookDecoratedFunction() {
   const char* decorated = "?Placeholder@Decorated@@YA?AV1@XZ";  // example
   HOOK_DECORATED_FUNCTION(hooks, "kernel32.dll", decorated, TargetFuncAddr);
   bool ok = hooks.SetupHooks();
-  base::logInfo("TestHookDecoratedFunction: SetupHooks -> {}", ok);
+  LOGI("TestHookDecoratedFunction: SetupHooks -> {}", ok);
   return ok;
 }
 
@@ -483,9 +490,9 @@ bool TestStubFunction() {
   // the named export. It is safe to call even if the stub setup fails.
   STUB_FUNCTION(hooks, "kernel32.dll", GetTickCount);
   bool ok = hooks.SetupHooks();
-  base::logInfo("TestStubFunction(GetTickCount): SetupHooks -> {}", ok);
+  LOGI("TestStubFunction(GetTickCount): SetupHooks -> {}", ok);
   DWORD t = ::GetTickCount();
-  base::logInfo("GetTickCount() -> {}", t);
+  LOGI("GetTickCount() -> {}", t);
   return ok;
 }
 

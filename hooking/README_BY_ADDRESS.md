@@ -52,7 +52,7 @@ int __CALLCONV TargetFuncAddr_fake(int x)
 int TargetFuncAddr(int x) { return x + 100; }
 
 DEF_WRAPPER(int, TargetFuncAddr, int x) {
-  base::logInfo("TargetFuncAddr_fake called with {}", x);
+  LOGI("TargetFuncAddr_fake called with {}", x);
   if (TargetFuncAddr_real) return TargetFuncAddr_real(x);
   return 0;
 }

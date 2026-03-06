@@ -156,14 +156,14 @@ void* FunctionFinder::GetFunctionAddress(MethodType method,
           break;
         }
       }
-      logError(
+      LOGE(
           "Couldn't find a CALL instruction within a {} bytes limit of "
           "entering function {}",
           kMaxDist, caller_func_name_);
       return nullptr;
     }
     default: {
-      logError("Called FunctionFinder::GetFunctionAddress with invalid method");
+      LOGE("Called FunctionFinder::GetFunctionAddress with invalid method");
       return nullptr;
     }
   }
@@ -210,8 +210,8 @@ bool DllHooks::RunDetourTransaction() {
     if (result != NO_ERROR) {
       // check meaning of error at
       // https://github.com/microsoft/Detours/wiki/DetourAttach
-      logError("DllHooks: Failed to attach hooks for function {}: error {}",
-               hooks_[i].original_function_.GetFuncName(), result);
+      LOGE("DllHooks: Failed to attach hooks for function {}: error {}",
+           hooks_[i].original_function_.GetFuncName(), result);
       result = ::DetourTransactionAbort();
       R_ECHECK(result == NO_ERROR, false)
           << "DllHooks: Could not abort Detour transaction";

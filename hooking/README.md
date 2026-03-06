@@ -66,7 +66,7 @@ VOID __CALLCONV Sleep_fake(DWORD dwMilliseconds)
 ```cpp
 DEF_WRAPPER(VOID, Sleep, DWORD dwMilliseconds) {
   const DWORD capped = (dwMilliseconds > 500) ? 500 : dwMilliseconds;
-  base::logInfo("Sleep intercepted: {} ms -> {} ms", dwMilliseconds, capped);
+  LOGI("Sleep intercepted: {} ms -> {} ms", dwMilliseconds, capped);
   if (Sleep_real) Sleep_real(capped);   // 通过 trampoline 调用原始逻辑
 }
 ```
@@ -135,7 +135,7 @@ int __fastcall FastFunc_fake(int x)
 
 ```cpp
 DEF_WRAPPER_FASTCALL(int, FastFunc, int x) {
-  base::logInfo("FastFunc_fake called with {}", x);
+  LOGI("FastFunc_fake called with {}", x);
   if (FastFunc_real) return FastFunc_real(x);
   return 0;
 }
@@ -208,7 +208,7 @@ DECL_WRAPPER_DECORATED(VOID, "?Foo@Bar@@YAXXZ", Bar_Foo);
 // my_hook.cc
 #include "my_hook.h"
 IMPL_WRAPPER_DECORATED(VOID, "?Foo@Bar@@YAXXZ", Bar_Foo) {
-  base::logInfo("Bar::Foo intercepted");
+  LOGI("Bar::Foo intercepted");
   if (Bar_Foo_real) Bar_Foo_real();
 }
 
@@ -1175,7 +1175,7 @@ vtable 槽存储裸函数指针，fake 必须使用 `void* thisptr` 显式接收
 
 ```cpp
 DEF_WRAPPER(int, IExample_Foo, void* thisptr) {
-  base::logInfo("IExample_Foo_fake called");
+  LOGI("IExample_Foo_fake called");
   if (IExample_Foo_real) {
     // 必须 cast 回与目标 ABI 匹配的签名
     auto real_fn = reinterpret_cast<int(__cdecl*)(void*)>(IExample_Foo_real);

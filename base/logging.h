@@ -15,22 +15,64 @@ enum class LogLevel {
   kWarning,
   kError,
 };
+
 // ---------------------------------------------------------------------------
 // Logging
 // ---------------------------------------------------------------------------
 
-// Callback type invoked by hook_core when an error is logged.
+// Callback type invoked by the log system when a message is dispatched.
 // The message is already fully formatted; the callback just needs to output it.
-using LogCallback = void (*)(LogLevel level, const char* message, bool flush);
+using LogCallback = void (*)(LogLevel level,
+                             const char* file,
+                             int line,
+                             const char* func,
+                             const char* message,
+                             bool flush);
 
-// Register (or replace) the log handler used by hook_core.
-// Pass nullptr to silence all log output (the default).
+// Register (or replace) the log handler. Pass nullptr to silence all output.
 void SetLogCallback(LogCallback callback);
 
+// spdlog::level::level_enum ConvertLevel(LogLevel l) {
+//   switch (l) {
+//     case LogLevel::Info:
+//       return spdlog::level::info;
+//     case LogLevel::Warn:
+//       return spdlog::level::warn;
+//     case LogLevel::Error:
+//       return spdlog::level::err;
+//     case LogLevel::Debug:
+//       return spdlog::level::debug;
+//   }
+//   return spdlog::level::info;
+// }
+// void OnLogMessageCallback(LogLevel level,
+//                           const char* file,
+//                           int line,
+//                           const char* func,
+//                           char* message,
+//                           bool flush) {
+//   auto logger = spdlog::default_logger();
+
+//   logger->log(spdlog::source_loc{file, line, func}, ConvertLevel(level),
+//   msg);
+// }
+
 namespace internal {
+
 const char* FilenameFromPath(const char* file);
-// Dispatch a pre-formatted error message to the registered callback.
+
+// Dispatch a pre-formatted message to the registered callback.
+// No location prefix; used by checks.cc which embeds location in its own text.
 void LogMessage(LogLevel level, const char* message, bool flush = false);
+
+// Dispatch a pre-formatted message with a "(filename:line func): " prefix.
+// Used by the LOGX macros.
+void LogMessage(LogLevel level,
+                const char* file,
+                int line,
+                const char* func,
+                const char* message,
+                bool flush = false);
 
 // ---------------------------------------------------------------------------
 // LogStream: collects << fragments into a buffer and dispatches on destruction.
@@ -39,17 +81,27 @@ void LogMessage(LogLevel level, const char* message, bool flush = false);
 // ---------------------------------------------------------------------------
 class LogStream {
  public:
-  LogStream(LogLevel level, bool active) : level_(level), active_(active) {}
+  LogStream(LogLevel level,
+            bool active,
+            const char* file,
+            int line,
+            const char* func)
+      : level_(level), active_(active), file_(file), line_(line), func_(func) {}
 
   ~LogStream() {
     if (active_)
-      LogMessage(level_, buf_.str().c_str());
+      LogMessage(level_, file_, line_, func_, buf_.str().c_str());
   }
 
   // Move-only: transfer ownership so the moved-from object does not
   // double-flush.
   LogStream(LogStream&& o) noexcept
-      : level_(o.level_), active_(o.active_), buf_(std::move(o.buf_)) {
+      : level_(o.level_),
+        active_(o.active_),
+        file_(o.file_),
+        line_(o.line_),
+        func_(o.func_),
+        buf_(std::move(o.buf_)) {
     o.active_ = false;
   }
   LogStream(const LogStream&) = delete;
@@ -65,88 +117,83 @@ class LogStream {
  private:
   LogLevel level_;
   bool active_;
+  const char* file_;
+  int line_;
+  const char* func_;
   std::ostringstream buf_;
 };
 
 }  // namespace internal
 
-// Core: format and dispatch a message at the specified level.
+// Core: format and dispatch a message at the specified level with location.
 // Supports "{}" placeholders and fmt format specifiers: {:.2f}, {:08x}, etc.
 template <LogLevel kLevel, typename... Args>
-void Log(fmt::format_string<Args...> fmt_str, Args&&... args) {
+void Log(const char* file,
+         int line,
+         const char* func,
+         fmt::format_string<Args...> fmt_str,
+         Args&&... args) {
   internal::LogMessage(
-      kLevel, fmt::format(fmt_str, std::forward<Args>(args)...).c_str());
+      kLevel, file, line, func,
+      fmt::format(fmt_str, std::forward<Args>(args)...).c_str());
 }
 
-template <typename... Args>
-void logError(fmt::format_string<Args...> fmt_str, Args&&... args) {
-  Log<LogLevel::kError>(fmt_str, std::forward<Args>(args)...);
-}
-
-template <typename... Args>
-void logWarning(fmt::format_string<Args...> fmt_str, Args&&... args) {
-  Log<LogLevel::kWarning>(fmt_str, std::forward<Args>(args)...);
-}
-
-template <typename... Args>
-void logInfo(fmt::format_string<Args...> fmt_str, Args&&... args) {
-  Log<LogLevel::kInfo>(fmt_str, std::forward<Args>(args)...);
-}
-
-template <typename... Args>
-void logDebug(fmt::format_string<Args...> fmt_str, Args&&... args) {
-  Log<LogLevel::kDebug>(fmt_str, std::forward<Args>(args)...);
-}
-
-template <typename... Args>
-void logTrace(fmt::format_string<Args...> fmt_str, Args&&... args) {
-  Log<LogLevel::kTrace>(fmt_str, std::forward<Args>(args)...);
-}
 }  // namespace base
 
 // ---------------------------------------------------------------------------
-// Convenience macros — thin wrappers around the typed log functions above.
+// Convenience macros — automatically capture __FILE__, __LINE__, __func__.
 // Usage: LOGE("load failed, error {}", GetLastError());
+// Output: (pipe.cc:42 WriteBytes): load failed, error 5
 // ---------------------------------------------------------------------------
-#define LOGT(...) base::logTrace(__VA_ARGS__)
-#define LOGD(...) base::logDebug(__VA_ARGS__)
-#define LOGI(...) base::logInfo(__VA_ARGS__)
-#define LOGW(...) base::logWarning(__VA_ARGS__)
-#define LOGE(...) base::logError(__VA_ARGS__)
+#define LOGT(...) \
+  base::Log<base::LogLevel::kTrace>(__FILE__, __LINE__, __func__, __VA_ARGS__)
+#define LOGD(...) \
+  base::Log<base::LogLevel::kDebug>(__FILE__, __LINE__, __func__, __VA_ARGS__)
+#define LOGI(...) \
+  base::Log<base::LogLevel::kInfo>(__FILE__, __LINE__, __func__, __VA_ARGS__)
+#define LOGW(...) \
+  base::Log<base::LogLevel::kWarning>(__FILE__, __LINE__, __func__, __VA_ARGS__)
+#define LOGE(...) \
+  base::Log<base::LogLevel::kError>(__FILE__, __LINE__, __func__, __VA_ARGS__)
 
 // LOG_FIRST_N(Level, n): emit the log message only for the first n calls at
 // this call site (thread-safe via std::atomic).  Supports << chaining:
 //
-//   LOG_FIRST_N(Warning, 5) << "socket " << fd << " error: " << status;
+//   LOG_FIRST_N(base::LogLevel::kWarning, 5) << "socket " << fd << " error";
 //
-// Level must match base::LogLevel enum suffix: Trace, Debug, Info, Warning,
-// Error. Each call site gets its own independent counter (one per lambda
-// instantiation).
-#define LOG_FIRST_N(level, n)                                       \
-  []() -> base::internal::LogStream {                               \
-    static std::atomic<int> _cnt{0};                                \
-    return base::internal::LogStream(                               \
-        level, _cnt.fetch_add(1, std::memory_order_relaxed) < (n)); \
+// __FILE__, __LINE__, and __func__ are captured by value into the lambda so
+// they resolve to the call site, not the lambda interior.
+#define LOG_FIRST_N(level, n)                                                \
+  [_f_ = __FILE__, _l_ = __LINE__,                                           \
+   _fn_ = __func__]() -> base::internal::LogStream {                         \
+    static std::atomic<int> _cnt{0};                                         \
+    return base::internal::LogStream(                                        \
+        level, _cnt.fetch_add(1, std::memory_order_relaxed) < (n), _f_, _l_, \
+        _fn_);                                                               \
   }()
 
-#define LOGD_IF(condition, ...)  \
-  if (condition) {               \
-    base::logDebug(__VA_ARGS__); \
+#define LOGD_IF(condition, ...)                                     \
+  if (condition) {                                                  \
+    base::Log<base::LogLevel::kDebug>(__FILE__, __LINE__, __func__, \
+                                      __VA_ARGS__);                 \
   }
 
-#define LOGI_IF(condition, ...) \
-  if (condition) {              \
-    base::logInfo(__VA_ARGS__); \
+#define LOGI_IF(condition, ...)                                    \
+  if (condition) {                                                 \
+    base::Log<base::LogLevel::kInfo>(__FILE__, __LINE__, __func__, \
+                                     __VA_ARGS__);                 \
   }
 
-#define LOGW_IF(condition, ...)    \
-  if (condition) {                 \
-    base::logWarning(__VA_ARGS__); \
+#define LOGW_IF(condition, ...)                                       \
+  if (condition) {                                                    \
+    base::Log<base::LogLevel::kWarning>(__FILE__, __LINE__, __func__, \
+                                        __VA_ARGS__);                 \
   }
 
-#define LOGE_IF(condition, ...)  \
-  if (condition) {               \
-    base::logError(__VA_ARGS__); \
+#define LOGE_IF(condition, ...)                                     \
+  if (condition) {                                                  \
+    base::Log<base::LogLevel::kError>(__FILE__, __LINE__, __func__, \
+                                      __VA_ARGS__);                 \
   }
 
 #endif  // BASE_LOGGING_H
