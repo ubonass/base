@@ -11,7 +11,9 @@
 #ifndef BASE_EVENT_H_
 #define BASE_EVENT_H_
 
+// clang-format off
 #include "macros.h"
+// clang-format on
 
 #if defined(__OS_WIN__)
 #include <windows.h>

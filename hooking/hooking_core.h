@@ -7,9 +7,10 @@
 #include <string>
 #include <string_view>
 #include <vector>
-
-#include "base/checks.h"
+// clang-format off
 #include "base/macros.h"
+// clang-format on
+#include "base/checks.h"
 
 // Declare a wrapper for functions with decorated (mangled) names
 #define DECL_WRAPPER_DECORATED(RETTYPE, DECORATED_STR, FN_ALIAS, ...) \

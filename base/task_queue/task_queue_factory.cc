@@ -2,7 +2,9 @@
 
 #include <memory>
 
+// clang-format off
 #include "macros.h"
+// clang-format on
 
 #if defined(__OS_MACOS__) || defined(__OS_IOS__)
 #include "task_queue_gcd.h"

@@ -5,7 +5,9 @@
 
 #include <cstdint>
 
+// clang-format off
 #include "base/macros.h"
+// clang-format on
 #include "base/units/time_delta.h"
 #include "core/env.h"
 #include "core/session.h"

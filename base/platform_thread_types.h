@@ -11,7 +11,10 @@
 #ifndef BASE_PLATFORM_THREAD_TYPES_H_
 #define BASE_PLATFORM_THREAD_TYPES_H_
 
+// clang-format off
 #include "macros.h"
+// clang-format on
+
 // clang-format off
 // clang formating would change include order.
 #if defined(__OS_WIN__)

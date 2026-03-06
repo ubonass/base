@@ -18,12 +18,16 @@
 #include <string>
 #include <type_traits>
 
+// clang-format off
+#include "macros.h"
+// clang-format on
+
 #include "absl/strings/has_absl_stringify.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
 #include "logging.h"
-#include "macros.h"
 #include "numerics/safe_compare.h"
+
 
 namespace base {
 namespace checks_impl {
@@ -392,7 +396,7 @@ void UnreachableCodeReached();
 // values of the same types as `a` and `b` can't be compared with the given
 // operation, and that would evaluate `a` and `b` if evaluated.
 #define EAT_STREAM_PARAMETERS_OP(op, val1, val2)          \
-  ::base::Safe##op((val1), (val2))                      \
+  ::base::Safe##op((val1), (val2))                        \
       ? static_cast<void>(0)                              \
       : ::base::checks_impl::FatalLogCall<true>(          \
             ::base::LogLevel::kError, __FILE__, __LINE__, \
@@ -488,6 +492,7 @@ inline T CheckedDivExact(T a, T b) {
 // lets the return statement be an expression, so the << chain is parsed as
 // part of that expression before the semicolon.  This avoids the dangling-else
 // problem that a bare `if` would introduce.
+// clang-format off
 #define R_CHECK_IMPL(level, condition, returnValue, ...)                       \
   for (bool _check_cond_ = static_cast<bool>(condition); !_check_cond_;)       \
     return ::base::checks_impl::CheckOrReturnHelper<                             \
@@ -495,6 +500,7 @@ inline T CheckedDivExact(T a, T b) {
                                                     __FILE__, __LINE__,          \
                                                     #condition, ##__VA_ARGS__) & \
           ::base::checks_impl::LogStreamer<>()
+// clang-format on
 
 #define R_ECHECK(condition, returnValue, ...) \
   R_CHECK_IMPL(::base::LogLevel::kError, condition, returnValue, ##__VA_ARGS__)

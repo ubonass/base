@@ -13,9 +13,10 @@
 
 #include <stdio.h>
 #include <string.h>
-
-#include "absl/strings/string_view.h"
+// clang-format off
 #include "macros.h"
+// clang-format on
+#include "absl/strings/string_view.h"
 
 #if defined(__OS_WIN__)
 #include <malloc.h>

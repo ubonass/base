@@ -10,7 +10,9 @@
 
 #include "yield.h"
 
+// clang-format off
 #include "macros.h"
+// clang-format on
 #if defined(__OS_WIN__)
 #include <windows.h>
 #else
