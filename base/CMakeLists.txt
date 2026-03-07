@@ -81,6 +81,7 @@ add_library(${PROJECT_NAME} STATIC
   units/timestamp.cc
   hex_helper.cc
   string_utils.cc
+  zero_memory.cc
   # task_queue/task_queue_stdlib.cc
   # task_queue/task_queue_factory.cc
 )
