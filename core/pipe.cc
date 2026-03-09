@@ -44,8 +44,9 @@ class ScopedHandle {
  public:
   explicit ScopedHandle(HANDLE h) : h_(h) {}
   ~ScopedHandle() {
-    if (h_)
+    if (h_ && h_ != INVALID_HANDLE_VALUE) {
       ::CloseHandle(h_);
+    }
   }
   ScopedHandle(const ScopedHandle&) = delete;
   ScopedHandle& operator=(const ScopedHandle&) = delete;
@@ -55,14 +56,36 @@ class ScopedHandle {
   HANDLE h_;
 };
 
+// RAII helper that temporarily releases a Mutex, then reacquires it on
+// destruction. Use inside a base::MutexLock scope to yield the lock during a
+// blocking OS wait without losing RAII safety on early returns.
+//
+//   MutexLock guard(&lock_);
+//   // ... set up I/O ...
+//   { ScopedUnlock unlock(&lock_); ::WaitForSingleObject(ev, INFINITE); }
+//   // lock_ is held again here
+class ScopedUnlock {
+ public:
+  explicit ScopedUnlock(base::Mutex* mutex) : mutex_(mutex) {
+    mutex_->Unlock();
+  }
+  ~ScopedUnlock() { mutex_->Lock(); }
+  ScopedUnlock(const ScopedUnlock&) = delete;
+  ScopedUnlock& operator=(const ScopedUnlock&) = delete;
+
+ private:
+  base::Mutex* mutex_;
+};
+
 }  // namespace
 
 // ---------------------------------------------------------------------------
 // Construction / destruction
 // ---------------------------------------------------------------------------
 
-Pipe::Pipe(std::string_view base_name, Type type)
-    : base_name_(base_name),
+Pipe::Pipe(uint32_t instance_id, std::string_view base_name, Type type)
+    : instance_id_(instance_id),
+      base_name_(base_name),
       pipe_path_(MakePipePath(base_name)),
       type_(type),
       write_event_(::CreateEvent(nullptr,
@@ -73,6 +96,7 @@ Pipe::Pipe(std::string_view base_name, Type type)
 
 Pipe::~Pipe() {
   Close();
+
   if (write_event_) {
     ::CloseHandle(write_event_);
   }
@@ -80,17 +104,23 @@ Pipe::~Pipe() {
   if (read_event_) {
     ::CloseHandle(read_event_);
   }
+
+  if (notify_close) {
+    notify_close(instance_id_);
+  }
+
+  notify_close = nullptr;
 }
 
 // ---------------------------------------------------------------------------
 // Connection
 // ---------------------------------------------------------------------------
 
-bool Pipe::WaitForClient(base::Event* ready_signal) {
+bool Pipe::WaitForClient() {
   // ── Step 1: Guard entry ──────────────────────────────────────────────────
   // Acquire the internal mutex for the duration of this function (with the
   // exception of the blocking wait below where we release it intentionally).
-  // CanConnect() returns true only when state_ is kUninitialized, kPeerClosed,
+  // CanConnect() returns true only when state_ is kNone, kPeerClosed,
   // or kClosed, i.e. the Pipe object is not already in use.  This prevents
   // two concurrent callers from both reaching CreateNamedPipeHandle().
   base::MutexLock guard(&lock_);
@@ -187,9 +217,6 @@ bool Pipe::WaitForClient(base::Event* ready_signal) {
   //     will find the pipe and succeed without any retry.
   //   • If we fired it after the wait, the client would have no signal to
   //     wait on and would fall back to the 100 ms polling loop.
-  if (ready_signal) {
-    ready_signal->Set();
-  }
   state_ = State::kListening;
 
   // ── Step 6a: Release lock_ and block on the overlapped event ─────────────
@@ -205,7 +232,7 @@ bool Pipe::WaitForClient(base::Event* ready_signal) {
   // connecting (kernel signals the event) or Close() calling CancelIoEx
   // (completes the overlapped op with ERROR_OPERATION_ABORTED).
   {
-    base::ScopedUnlock unlock(&lock_);
+    ScopedUnlock unlock(&lock_);
     ::WaitForSingleObject(event_guard.get(), INFINITE);
   }
 
@@ -217,12 +244,12 @@ bool Pipe::WaitForClient(base::Event* ready_signal) {
 
   // Close() called CancelIoEx while we were blocked — clean up and return
   // false so ServerThread can check is_running_ and exit.
-  // State goes back to kUninitialized (not kPeerClosed): the handle is still
+  // State goes back to kNone (not kPeerClosed): the handle is still
   // open and will be closed by the Close() caller; we no longer own it.
   if (!ok && error == ERROR_OPERATION_ABORTED) {
     LOGD("Pipe [{}] stopped waiting for client: Close() was called",
          base_name_);
-    state_ = State::kUninitialized;
+    state_ = State::kNone;
     return false;
   }
   if (!ok) {
@@ -349,18 +376,19 @@ bool Pipe::ReadBytes(void* buffer, size_t size, int timeout_ms) {
 
 void Pipe::Close() {
   base::MutexLock guard(&lock_);
-  if (handle_ == INVALID_HANDLE_VALUE)
+  if (handle_ == INVALID_HANDLE_VALUE) {
     return;
+  }
 
   // Cancel any pending overlapped I/O on the handle.
   ::CancelIoEx(handle_, nullptr);
 
   // Spin until any in-progress WaitForClient/WriteBytes/ReadBytes unblocks and
-  // updates state_. Each of those methods uses base::ScopedUnlock while
+  // updates state_. Each of those methods uses ScopedUnlock while
   // waiting, so this loop makes forward progress.
   while (state_ == State::kListening || state_ == State::kWriting ||
          state_ == State::kReading) {
-    base::ScopedUnlock unlock(&lock_);
+    ScopedUnlock unlock(&lock_);
     std::this_thread::yield();
   }
 
@@ -391,16 +419,24 @@ bool Pipe::FinishOverlapped(bool pending,
     if (timeout_ms > 0) {
       DWORD wait;
       {
-        base::ScopedUnlock unlock(&lock_);
+        ScopedUnlock unlock(&lock_);
         wait = ::WaitForSingleObject(event, static_cast<DWORD>(timeout_ms));
       }
       if (wait != WAIT_OBJECT_0) {
         LOGE("{} on pipe [{}] timed out", op, base_name_);
+        // Cancel the pending I/O so the kernel writes the completion status
+        // into `ov` before we return and the stack frame is freed.  Without
+        // this, the OS may write to `ov` after the caller's stack is gone.
+        ::CancelIoEx(handle_, &ov);
+        {
+          ScopedUnlock unlock(&lock_);
+          ::WaitForSingleObject(event, INFINITE);
+        }
         MarkDisconnected();
         return false;
       }
     } else {
-      base::ScopedUnlock unlock(&lock_);
+      ScopedUnlock unlock(&lock_);
       ::WaitForSingleObject(event, INFINITE);
     }
   }
@@ -497,17 +533,22 @@ bool PipeServer::Start(std::string_view base_name,
 
 bool PipeServer::Stop() {
   R_ECHECK(is_running_, false) << "PipeServer::Stop: not running";
-  // Bug fix #2: set is_running_ under pipe_list_mutex_ so ServerThread's
-  // inner lock check and Stop()'s pipe closing are fully serialised.
+  // Set is_running_ under pipe_list_mutex_ so ServerThread's inner lock check
+  // and Stop()'s pipe closing are fully serialized.
   {
-    base::MutexLock guard(&pipe_list_mutex_);
+    base::MutexLock guard(&registry_->mutex);
     is_running_ = false;
-    for (auto& weak_pipe : pipe_list_) {
+    for (auto& [id, weak_pipe] : registry_->pipes) {
       if (auto pipe = weak_pipe.lock()) {
+        // Clear the callback so ~Pipe() skips it after Stop() returns.
+        // This is safe: we hold a shared_ptr so the destructor cannot run
+        // concurrently, and the registry shared_ptr keeps the state alive
+        // even if PipeServer is destroyed before the lambda fires.
+        pipe->notify_close = nullptr;
         pipe->Close();
       }
     }
-    pipe_list_.clear();
+    registry_->pipes.clear();
   }
   server_thread_.Finalize();
   return true;
@@ -517,25 +558,30 @@ void PipeServer::ServerThread() {
   LOGI("PipeServer [{}] started", base_name_);
 
   while (is_running_) {
-    auto pipe = std::make_shared<Pipe>(base_name_, type_);
+    uint32_t id = instance_id_counter_.fetch_add(1) + 1;
+    auto pipe = std::make_shared<Pipe>(id, base_name_, type_);
+    // When the Pipe is destroyed (handler thread exits), erase its entry from
+    // pipe_list_ immediately so Stop() never sees stale weak_ptrs.
     {
-      base::MutexLock guard(&pipe_list_mutex_);
-      // Bug fix #2: double-check under the same lock that guards Stop().
-      // If Stop() already ran, do not call WaitForClient — that would open a
-      // new pipe handle that nobody can cancel, hanging Finalize().
+      base::MutexLock guard(&registry_->mutex);
+      // Double-check under the same lock that guards Stop().  If Stop() already
+      // ran, do not call WaitForClient — that would open a new pipe handle that
+      // nobody can cancel, hanging Finalize().
       if (!is_running_) {
         break;
       }
-      // Prune expired weak_ptrs so the list doesn't grow unboundedly.
-      pipe_list_.erase(std::remove_if(pipe_list_.begin(), pipe_list_.end(),
-                                      [](const std::weak_ptr<Pipe>& p) {
-                                        return p.expired();
-                                      }),
-                       pipe_list_.end());
-      pipe_list_.push_back(pipe);
+      registry_->pipes.emplace(id, pipe);
     }
 
-    if (!pipe->WaitForClient(&ready_event_)) {
+    // Capture registry_ by value (shared_ptr copy), not `this`, so the
+    // callback is safe even if PipeServer is destroyed before ~Pipe() runs.
+    pipe->notify_close = [registry = registry_](uint32_t instance_id) {
+      base::MutexLock guard(&registry->mutex);
+      registry->pipes.erase(instance_id);
+      LOGI( "Try erase {} pipe from registry", instance_id);
+    };
+
+    if (!pipe->WaitForClient()) {
       if (is_running_) {
         LOGE("PipeServer [{}]: failed to accept client", base_name_);
       } else {
@@ -544,9 +590,6 @@ void PipeServer::ServerThread() {
       continue;
     }
 
-    // Bug fix #3: use a member counter instead of a static so each PipeServer
-    // instance has its own monotonic sequence.
-    uint32_t id = instance_id_counter_.fetch_add(1) + 1;
     std::string thread_name = base_name_ + "_instance_" + std::to_string(id);
 
     // Bug fix #1: capture handler_ and base_name_ by value so the detached
@@ -556,7 +599,7 @@ void PipeServer::ServerThread() {
     base::PlatformThread::SpawnDetached(
         [handler_copy, name_copy, p = std::move(pipe), id]() mutable {
           LOGI("PipeServer [{}] instance {} connected", name_copy, id);
-          handler_copy(p, id);
+          handler_copy(*p, id);
         },
         thread_name);
   }
@@ -578,16 +621,12 @@ PipeClient::~PipeClient() {
 
 bool PipeClient::Start(std::string_view base_name,
                        Pipe::Type type,
-                       base::Event* server_ready,
                        Handler handler) {
   base::MutexLock guard(&start_mutex_);
-  // Bug fix #4: server_ready may legitimately be nullptr for cross-process
-  // use where no PipeServer lives in this process.
   R_ECHECK(handler != nullptr, false) << "PipeClient::Start: handler is null";
   R_ECHECK(!is_running_, false) << "PipeClient::Start: already running";
   base_name_ = base_name;
   type_ = type;
-  server_ready_event_ = server_ready;
   handler_ = std::move(handler);
   is_running_ = true;
   client_thread_ = base::PlatformThread::SpawnJoinable(
@@ -612,25 +651,12 @@ void PipeClient::ClientThread() {
   LOGI("PipeClient [{}] started", base_name_);
 
   while (is_running_) {
-    if (server_ready_event_) {
-      // Poll the server-ready event with a short timeout so Stop() is detected
-      // promptly even while waiting for the server.
-      if (!server_ready_event_->Wait(base::TimeDelta::Millis(100))) {
-        continue;  // timeout — re-check is_running_
-      }
-      if (!is_running_) {
-        // Re-signal so another waiting client can pick it up.
-        server_ready_event_->Set();
-        break;
-      }
-    }
-
     {
       base::MutexLock guard(&start_mutex_);
       if (!is_running_) {
         break;
       }
-      pipe_.emplace(base_name_, type_);
+      pipe_.emplace(0u, base_name_, type_);
     }
 
     if (!pipe_->Connect(/*server_expected=*/false)) {
@@ -638,9 +664,7 @@ void PipeClient::ClientThread() {
         LOGD("PipeClient [{}]: failed to connect, will retry", base_name_);
         // Without a ready event to pace connection attempts, add a short sleep
         // to avoid spinning at 100% CPU while the server is not yet available.
-        if (!server_ready_event_) {
-          std::this_thread::sleep_for(std::chrono::milliseconds(100));
-        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
       } else {
         LOGD("PipeClient [{}]: connect interrupted by Stop()", base_name_);
       }

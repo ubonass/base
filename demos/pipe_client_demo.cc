@@ -1,4 +1,4 @@
-// demos/pipe_client_demo.cc
+﻿// demos/pipe_client_demo.cc
 //
 // Demonstrates PipeClient: connects to the "AegixDemo" named pipe served by
 // pipe_server_demo.exe, sends 5 numbered requests, prints each echoed
@@ -80,10 +80,10 @@ int main() {
   // PipeClient will retry Connect() with a short back-off until it succeeds.
   bool ok = client.Start(
       "AegixDemo", core::Pipe::Type::kDuplex,
-      /*server_ready=*/nullptr, [&done](core::Pipe& pipe) -> bool {
+      [&done](core::Pipe& pipe) -> bool {
         LOGI("[Client] Connected to server!");
 
-        for (uint32_t i = 1; i <= 5; ++i) {
+        for (uint32_t i = 1; i <= 1000; ++i) {
           Request req{};
           req.id = i;
           std::snprintf(req.message, sizeof(req.message),

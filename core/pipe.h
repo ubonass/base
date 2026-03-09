@@ -3,12 +3,12 @@
 
 #include <atomic>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <type_traits>
-#include <vector>
 
 // clang-format off
 #include "base/macros.h"
@@ -37,26 +37,30 @@ class Pipe {
 
   // Lifecycle state of the pipe handle.
   enum class State : uint8_t {
-    kUninitialized,  // No handle opened yet
-    kListening,      // Waiting for client
-    kConnected,      // Connected and idle
-    kReading,        // Read in progress
-    kWriting,        // Write in progress
-    kPeerClosed,     // Remote side closed
-    kClosed          // Closed locally
+    kNone,        // No handle opened yet
+    kListening,   // Waiting for client
+    kConnected,   // Connected and idle
+    kReading,     // Read in progress
+    kWriting,     // Write in progress
+    kPeerClosed,  // Remote side closed
+    kClosed       // Closed locally
   };
+
+  using NotifyClose = std::function<void(uint32_t instance_id)>;
 
   // `base_name` is the logical pipe name (e.g. "MyApp"); the full UNC path
   // \\.\pipe\<base_name> is built internally.
-  explicit Pipe(std::string_view base_name, Type type);
+  explicit Pipe(uint32_t instance_id, std::string_view base_name, Type type);
   Pipe(const Pipe&) = delete;
   Pipe& operator=(const Pipe&) = delete;
   ~Pipe();
 
+  NotifyClose notify_close = nullptr;
+
   // Create a server-side pipe and block until a client connects or Close() is
-  // called. If `ready_signal` is non-null, its Set() is called once the pipe
-  // is listening (useful for test synchronisation).
-  NODISCARD bool WaitForClient(base::Event* ready_signal = nullptr);
+  // called. Returns false if the pipe could not be created, if the wait was
+  // cancelled by Close(), or if an unexpected I/O error occurred.
+  NODISCARD bool WaitForClient();
 
   // Connect as a client to an existing server-side pipe. Returns false
   // immediately if no server is listening. Set `server_expected` to false to
@@ -105,7 +109,7 @@ class Pipe {
  private:
   // True when a (re)connection attempt is valid for the current state.
   bool CanConnect() const noexcept {
-    return state_ == State::kUninitialized || state_ == State::kPeerClosed ||
+    return state_ == State::kNone || state_ == State::kPeerClosed ||
            state_ == State::kClosed;
   }
 
@@ -130,6 +134,7 @@ class Pipe {
   NODISCARD HANDLE OpenNamedPipeHandle() const;
 
   // ---- Identity -----------------------------------------------------------
+  uint32_t instance_id_;
   const std::string base_name_;   // Logical name, e.g. "MyApp".
   const std::wstring pipe_path_;  // Full UNC path: \\.\pipe\<base_name>.
   const Type type_;
@@ -144,7 +149,7 @@ class Pipe {
 
   // ---- Synchronisation ----------------------------------------------------
   mutable base::Mutex lock_;
-  State state_ = State::kUninitialized;
+  State state_ = State::kNone;
 };
 
 // Named-pipe server that accepts multiple clients sequentially.
@@ -175,11 +180,6 @@ class PipeServer {
 
   NODISCARD bool IsRunning() const { return is_running_; }
 
-  // Returns the event that is Set() each time a server pipe enters the
-  // listening state. Pass this pointer to PipeClient::Start() so the client
-  // knows when to attempt Connect().
-  base::Event* GetReadyEvent() { return &ready_event_; }
-
  private:
   void ServerThread();
 
@@ -188,14 +188,17 @@ class PipeServer {
   Pipe::Type type_ = Pipe::Type::kDuplex;
   ClientHandler handler_;
 
-  base::Mutex pipe_list_mutex_;
-  std::vector<std::weak_ptr<Pipe>> pipe_list_;
+  // PipeRegistry is reference-counted so that notify_close lambdas captured by
+  // detached Pipe instances can safely outlive PipeServer itself.
+  struct PipeRegistry {
+    base::Mutex mutex;
+    // Keyed by instance_id. Entries are removed immediately when the Pipe is
+    // destroyed (via notify_close), so no periodic pruning is needed.
+    std::map<uint32_t, std::weak_ptr<Pipe>> pipes;
+  };
+  std::shared_ptr<PipeRegistry> registry_ = std::make_shared<PipeRegistry>();
 
   base::PlatformThread server_thread_;
-
-  // Signalled (auto-reset) each time a server pipe enters the listening state.
-  // Clients wait on this before calling Connect().
-  base::Event ready_event_;
 
   // Monotonically-increasing counter for assigning instance IDs to connections.
   // Member (not static) so each PipeServer instance has its own sequence.
@@ -206,8 +209,8 @@ class PipeServer {
 
 // Auto-reconnecting named-pipe client.
 //
-// Waits for the server's ready event, connects, invokes the handler, then
-// loops. The handler returns true to reconnect or false to stop.
+// Connects to the server pipe, invokes the handler, then loops.
+// The handler returns true to reconnect or false to stop.
 class PipeClient {
  public:
   // Called when the pipe is connected. Returns true to reconnect after the
@@ -219,14 +222,11 @@ class PipeClient {
   PipeClient& operator=(const PipeClient&) = delete;
   ~PipeClient();
 
-  // Launches the client loop.
-  // `server_ready` is typically PipeServer::GetReadyEvent(); the client waits
-  // on it before each connection attempt. Pass nullptr for cross-process use
-  // where the server lives in a separate process (the client will retry with
-  // a short back-off until the server is available).
+  // Launches the client loop. Retries Connect() with a 100 ms back-off until
+  // the server is available, then invokes the handler. Repeats if the handler
+  // returns true. Returns false if already running or arguments are invalid.
   NODISCARD bool Start(std::string_view base_name,
                        Pipe::Type type,
-                       base::Event* server_ready,
                        Handler handler);
 
   // Signals the client loop to stop, closes any in-progress pipe, and waits
@@ -241,7 +241,6 @@ class PipeClient {
   base::Mutex start_mutex_;
   std::string base_name_;
   Pipe::Type type_ = Pipe::Type::kDuplex;
-  base::Event* server_ready_event_ = nullptr;  // non-owning
   Handler handler_;
 
   std::optional<Pipe> pipe_;
