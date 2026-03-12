@@ -205,7 +205,7 @@ if(MSVC)
   foreach(_def WIN32_LEAN_AND_MEAN NOMINMAX _ALLOW_KEYWORD_MACROS)
       if(NOT _def IN_LIST _existing_defs)
         # add_compile_definitions(${_def})
-        target_compile_definitions(${PROJECT_NAME} PUBLIC NOMINMAX WIN32_LEAN_AND_MEAN _ALLOW_KEYWORD_MACROS)
+        target_compile_definitions(${PROJECT_NAME} PUBLIC ${_def})
       endif()
   endforeach()
 
