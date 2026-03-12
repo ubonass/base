@@ -1,96 +1,171 @@
-# aegix
+# base
 
-## 1. 项目概述
+一个跨平台（Windows / Linux / macOS）C++17 基础工具库，提供日志、断言、线程、事件循环、网络（Socket / WebSocket）等常用基础设施。
 
-`aegix` 是一个基于 CMake 的 Windows 游戏多开工具集合，包含核心库、注入工具、示例与测试。
+## 1. 项目结构
 
-主要模块：
-- `base/`： 基础库框架核心实现（断言、日志、核心接口、线程、锁）。
-- `hooking/`：hooking的核心函数
-- `injection/`：注入相关实现（注入逻辑、辅助函数）。
-- `injector/`：注入器可执行程序源代码。
-- `samples/`：示例程序，展示如何使用 `hooking`。
-- `tests/`：单元测试和集成测试。
-- `cmake/`：工程的 CMake 脚本和第三方依赖集成。
+```
+base/
+├── CMakeLists.txt          # 主构建脚本
+├── cmake/                  # 第三方依赖的 FetchContent 脚本
+│   ├── absl.cmake
+│   ├── boringssl.cmake
+│   ├── fmt.cmake
+│   ├── gtest.cmake
+│   ├── IXWebSocket.cmake
+│   ├── libevent.cmake
+│   ├── libuv.cmake
+│   ├── uWebSockets.cmake
+│   └── zlib.cmake
+├── io/                     # 事件循环与执行器
+│   ├── event_loop.h        # 事件循环接口
+│   ├── event_loop_win.cc/h # Windows IOCP/消息队列实现
+│   ├── event_loop_libevent # libevent 实现（Linux/macOS）
+│   ├── executor.h/cc       # 任务执行器
+│   ├── task_queue_base.h/cc
+│   ├── delayed_task.h
+│   └── multimedia_timer.h  # Windows 高精度定时器
+├── task_queue/             # 跨平台任务队列
+│   ├── task_queue_stdlib   # std::thread 实现
+│   ├── task_queue_gcd      # Apple GCD 实现
+│   └── task_queue_win      # Windows 线程池实现
+├── units/                  # 时间单位
+│   ├── time_delta.h/cc
+│   ├── timestamp.h/cc
+│   └── unit_base.h
+├── numerics/               # 数值安全工具
+│   ├── safe_compare.h
+│   ├── safe_conversions.h
+│   └── divide_round.h
+├── samples/                # 示例程序
+│   ├── async_demo.cc
+│   ├── client_ws.cc        # WebSocket 客户端示例
+│   ├── server_ws.cc        # WebSocket 服务端示例
+│   ├── socket_demo.cc
+│   ├── logging_demo.cc
+│   └── type_reflect_demo.cc
+├── tests/                  # 单元测试
+│   ├── checks_test.cc
+│   ├── event_test.cc
+│   ├── executor_test.cc
+│   ├── socket_test.cc
+│   ├── task_queue_test.cc
+│   └── type_reflect_test.cc
+├── logging.h/cc            # 日志系统（基于 fmt）
+├── checks.h/cc             # 断言与检查
+├── event.h/cc              # 事件（Event/AutoReset）
+├── socket.h/cc             # 跨平台 Socket
+├── socket_address.h/cc     # 地址封装
+├── ip_address.h/cc         # IP 地址
+├── platform_thread.h/cc    # 线程封装
+├── mutex.h                 # absl::Mutex 封装
+├── async.h                 # 异步工具
+├── buffer.h                # 缓冲区
+├── type_reflect.h          # 类型反射
+├── string_utils.h/cc
+├── time_utils.h/cc
+└── ...
+```
 
-功能简介：
-- 安装并使用 Detours/低层 API 进行函数拦截。
-- 提供注入与注入器示例，便于在目标进程中动态加载 hook 逻辑。
-- 包含示例与测试，便于验证 hook 行为与开发调试。
+## 2. 主要功能
 
-## 2. 生成 CMake 工程与编译
+| 模块 | 说明 |
+|------|------|
+| **logging** | 基于 `{fmt}` 的结构化日志，支持级别过滤 |
+| **checks** | `CHECK` / `DCHECK` 断言宏，失败时打印调用栈 |
+| **event** | 手动重置 / 自动重置事件，可用于线程同步 |
+| **platform_thread** | 跨平台线程创建与优先级设置 |
+| **mutex** | 基于 `absl::Mutex` 的互斥锁封装 |
+| **event_loop** | 跨平台事件循环（Windows: 消息队列；Linux/macOS: libevent）|
+| **executor** | 在事件循环上投递/调度任务 |
+| **task_queue** | 跨平台任务队列（stdlib / GCD / Windows 线程池）|
+| **socket** | 跨平台 TCP/UDP Socket，基于 `absl::Status` 错误处理 |
+| **WebSocket** | uWebSockets（服务端）+ IXWebSocket（客户端）|
+| **units** | `TimeDelta` / `Timestamp` 时间单位，类型安全 |
+| **numerics** | 安全整数比较与转换 |
+| **type_reflect** | 轻量级运行时类型反射 |
+| **buffer** | 字节缓冲区 |
+| **async** | 异步原语 |
 
-前提：安装 CMake（建议 3.20+）、对应的编译工具（Visual Studio, MinGW-w64 或 Ninja/GCC）。在 Windows 推荐使用 Visual Studio。
+## 3. 依赖项
 
-以下所有命令均在项目根目录运行（含 `CMakeLists.txt` 的目录）。示例使用 PowerShell 风格命令行。
+| 依赖 | 用途 | 平台 |
+|------|------|------|
+| [abseil-cpp](https://github.com/abseil/abseil-cpp) | 字符串、状态码、容器、同步原语 | 全平台 |
+| [{fmt}](https://github.com/fmtlib/fmt) | 日志格式化 | 全平台 |
+| [GoogleTest](https://github.com/google/googletest) | 单元测试 | 全平台 |
+| [libevent](https://libevent.org/) | 事件循环 | Linux / macOS |
+| [zlib](https://zlib.net/) | 压缩（WebSocket 依赖）| 全平台（WebSocket 启用时）|
+| [BoringSSL](https://boringssl.googlesource.com/boringssl) | TLS（WebSocket 依赖）| 全平台（WebSocket 启用时）|
+| [libuv](https://libuv.org/) | 异步 I/O（uWebSockets 依赖）| 全平台（WebSocket 启用时）|
+| [uWebSockets](https://github.com/uNetworking/uWebSockets) | 高性能 WebSocket 服务端 | 全平台（WebSocket 启用时）|
+| [IXWebSocket](https://github.com/machinezone/IXWebSocket) | WebSocket 客户端 | 全平台（WebSocket 启用时）|
 
-1) 使用 Visual Studio 生成器（多配置）
+所有依赖默认通过 CMake `FetchContent` 在首次配置时自动下载编译，无需手动安装。若已有预装版本，可通过 `-DBASE_<DEP>_EXTERNAL=ON` 跳过 FetchContent。
 
-- 生成 32-bit (Win32)：
+## 4. 构建
+
+### 前提
+
+- CMake 3.24+
+- C++17 编译器（MSVC 2019+、GCC 10+、Clang 12+）
+- 网络连接（首次构建时 FetchContent 下载依赖）
+
+### Windows（Visual Studio）
 
 ```powershell
+# x64
+cmake -S . -B build_x64 -G "Visual Studio 17 2022" -A x64
+cmake --build build_x64 --config Release
+
+# x86
 cmake -S . -B build_Win32 -G "Visual Studio 17 2022" -A Win32
 cmake --build build_Win32 --config Release
 ```
 
-- 生成 64-bit (x64)：
+### Linux / macOS
 
-```powershell
-cmake -S . -B build_x64 -G "Visual Studio 17 2022" -A x64
-cmake --build build_x64 --config Release
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j$(nproc)
 ```
 
-- 说明：生成器名视你安装的 Visual Studio 版本而定（例如 `Visual Studio 16 2019`）。`-A` 仅对 Visual Studio 多配置生成器有效。
+### 常用 CMake 选项
 
-2) 使用 单配置 生成器（MinGW / Ninja / Makefiles）
+| 选项 | 默认 | 说明 |
+|------|------|------|
+| `BASE_BUILD_WEBSOCKETS` | `ON` | 编译 WebSocket 支持（zlib、BoringSSL、uWebSockets、IXWebSocket）|
+| `BASE_BUILD_SAMPLES` | `ON` | 编译示例程序 |
+| `BASE_BUILD_TESTS` | `ON` | 编译单元测试 |
+| `BASE_ABSL_EXTERNAL` | `OFF` | 使用系统/外部 abseil-cpp |
+| `BASE_FMT_EXTERNAL` | `OFF` | 使用系统/外部 {fmt} |
+| `BASE_GTEST_EXTERNAL` | `OFF` | 使用系统/外部 GoogleTest |
+| `BASE_ZLIB_EXTERNAL` | `OFF` | 使用系统/外部 zlib |
+| `BASE_BORINGSSL_EXTERNAL` | `OFF` | 使用系统/外部 BoringSSL |
+| `BASE_UV_EXTERNAL` | `OFF` | 使用系统/外部 libuv |
+| `BASE_UWEBSOCKETS_EXTERNAL` | `OFF` | 使用系统/外部 uWebSockets |
+| `BASE_IXWEBSOCKET_EXTERNAL` | `OFF` | 使用系统/外部 IXWebSocket |
 
-- 若在 32-bit MinGW 环境下（或使用 `-m32`）生成 32-bit：
+### 运行测试
 
-```powershell
-cmake -S . -B build_mingw32 -G "MinGW Makefiles" -DCMAKE_C_FLAGS=-m32 -DCMAKE_CXX_FLAGS=-m32
-cmake --build build_mingw32
+```bash
+cd build
+ctest --output-on-failure
 ```
 
-- 64-bit（MinGW-w64 或 默认 x86_64 gcc）：
+## 5. 作为子模块使用
 
-```powershell
-cmake -S . -B build_mingw64 -G "MinGW Makefiles" -DCMAKE_C_FLAGS=-m64 -DCMAKE_CXX_FLAGS=-m64
-cmake --build build_mingw64
+在父项目的 `CMakeLists.txt` 中：
+
+```cmake
+add_subdirectory(base)
+target_link_libraries(my_target PRIVATE base)
 ```
 
-- 更稳妥的做法是提供并使用 `toolchain.cmake`（指定编译器路径与目标位宽）：
+`base` 的公共头文件目录已通过 `target_include_directories(base PUBLIC ...)` 导出，消费方直接 `#include` 即可，例如：
 
-```powershell
-cmake -S . -B build_x64 -G "Ninja" -DCMAKE_TOOLCHAIN_FILE=path\to\x86_64_toolchain.cmake
-cmake --build build_x64
+```cpp
+#include "base/logging.h"
+#include "base/socket.h"
+#include "base/io/event_loop.h"
 ```
-
-3) 使用 CMake GUI
-
-- 打开 CMake GUI，设置 Source Folder 为项目根，设置 Build Folder（如 `build_x64`），选择合适的 Generator（例如 Visual Studio 17 2022），在 Platform 选择 `Win32` 或 `x64`，点击 Configure -> Generate，然后使用 Visual Studio 打开生成的 `.sln` 或使用 `cmake --build` 构建。
-
-4) 常见命令与提示
-
-- 在 Windows 上用 Visual Studio 生成时，构建命令要带上配置：
-
-```powershell
-cmake --build build_x64 --config Debug
-```
-
-- 打开解决方案：`build_x64\hook_toolkit.sln`（或对应 build 目录下的 `.sln`）。在 VS 中选择平台与配置后构建。
-- 如果使用第三方依赖（如 Detours），首次配置会从 `cmake/` 中集成或从子模块/下载目录构建，确保网络与依赖路径可用。
-
-5) Linux下配置
- - 
-```
-cmake --build build -DCMAKE_POLICY_VERSION_MINIMUM=3.5
-```
-
-6) 常见问题
-
-- 如果需要强制 32-bit/64-bit，但使用的是单配置生成器，请确保指定的编译器本身是目标位宽（或使用 `-m32`/`-m64`）。
-- Visual Studio 生成器使用 `-A Win32` / `-A x64` 来指定平台；不要传 `x86` 到 `-A`。
-
----
-
-如果你希望我在当前仓库为 `Win32` / `x64` 实际创建 `build_Win32` 和 `build_x64` 并尝试一次配置（不会上传或改变源码，只在本地生成构建文件），我可以运行相应的 `cmake` 命令并把结果与任何问题反馈给你。
