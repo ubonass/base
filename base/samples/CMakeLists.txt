@@ -58,3 +58,39 @@ if(MSVC)
 endif()
 
 set_target_properties(socket_demo PROPERTIES FOLDER "${PROJECT_NAME}/samples")
+
+
+if (BASE_BUILD_WEBSOCKETS)
+
+  add_executable(client_ws
+    client_ws.cc
+  )
+
+  target_link_libraries(client_ws
+    PRIVATE
+      ${PROJECT_NAME}
+  )
+
+  if(MSVC)
+    target_compile_options(client_ws PRIVATE /W4)
+  endif()
+
+  set_target_properties(client_ws PROPERTIES FOLDER "${PROJECT_NAME}/samples")
+
+
+  add_executable(server_ws
+    server_ws.cc
+  )
+
+  target_link_libraries(server_ws
+    PRIVATE
+      ${PROJECT_NAME}
+  )
+
+  if(MSVC)
+    target_compile_options(server_ws PRIVATE /W4)
+  endif()
+
+  set_target_properties(server_ws PROPERTIES FOLDER "${PROJECT_NAME}/samples")
+
+endif()
