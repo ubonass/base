@@ -196,7 +196,7 @@ if(BASE_BUILD_WEBSOCKETS)
   )
 endif()
 
-if(WIN32)
+if(MSVC)
   # NOMINMAX: prevent windows.h from defining min/max macros, which would
   # conflict with std::numeric_limits and other standard library usage.
   # PUBLIC so the definition propagates to all consumers of base.h.
@@ -204,7 +204,8 @@ if(WIN32)
   get_directory_property(_existing_defs COMPILE_DEFINITIONS)
   foreach(_def WIN32_LEAN_AND_MEAN NOMINMAX _ALLOW_KEYWORD_MACROS)
       if(NOT _def IN_LIST _existing_defs)
-          add_compile_definitions(${_def})
+        # add_compile_definitions(${_def})
+        target_compile_definitions(${PROJECT_NAME} PUBLIC NOMINMAX WIN32_LEAN_AND_MEAN _ALLOW_KEYWORD_MACROS)
       endif()
   endforeach()
 
