@@ -3,6 +3,7 @@ include(FetchContent)
 FetchContent_Declare(
   boringssl
   GIT_REPOSITORY https://boringssl.googlesource.com/boringssl
+  # de8c7af5e7c40153eb6cc0a79ff61a43f4bb03f9
   GIT_TAG main
   GIT_SHALLOW ON
   EXCLUDE_FROM_ALL
