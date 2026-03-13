@@ -287,6 +287,9 @@ class ArrayView final : public array_view_internal::ArrayViewBase<T, Size> {
     return std::make_reverse_iterator(cbegin());
   }
 
+  // Provide a fallback for `std::dynamic_extent` when compiling under
+  // C++17 (which doesn't provide std::span / dynamic_extent).
+#if __cplusplus >= 202002L
   constexpr ArrayView<T> subspan(size_t offset,
                                  size_t count = std::dynamic_extent) const {
     ABSL_HARDENING_ASSERT(offset <= this->size());
@@ -297,6 +300,19 @@ class ArrayView final : public array_view_internal::ArrayViewBase<T, Size> {
     }
     return ArrayView<T>(this->data() + offset, count);
   }
+#else
+  // Use SIZE_MAX as a sentinel value to mean "dynamic extent" on C++17.
+  constexpr ArrayView<T> subspan(size_t offset,
+                                 size_t count = static_cast<size_t>(-1)) const {
+    ABSL_HARDENING_ASSERT(offset <= this->size());
+    if (count == static_cast<size_t>(-1)) {
+      count = this->size() - offset;
+    } else {
+      ABSL_HARDENING_ASSERT(count <= this->size() - offset);
+    }
+    return ArrayView<T>(this->data() + offset, count);
+  }
+#endif
 
   // Prefer to use `subspan` instead of `subview` in new code.
   // TODO: bugs.webrtc.org/439801349 - make deprecated when all usages in
