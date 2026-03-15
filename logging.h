@@ -1,4 +1,4 @@
-#ifndef BASE_LOGGING_H
+﻿#ifndef BASE_LOGGING_H
 #define BASE_LOGGING_H
 
 #include <fmt/format.h>
@@ -20,17 +20,25 @@ enum class LogLevel {
 // Logging
 // ---------------------------------------------------------------------------
 
-// Callback type invoked by the log system when a message is dispatched.
-// The message is already fully formatted; the callback just needs to output it.
-using LogCallback = void (*)(LogLevel level,
-                             const char* file,
-                             int line,
-                             const char* func,
-                             const char* message,
-                             bool flush);
+// Interface invoked by the log system when a message is dispatched.
+class ILogCallback {
+ public:
+  virtual ~ILogCallback() = default;
+
+  // Called for messages that carry full source location (from LOGX macros).
+  virtual void OnLogMessage(LogLevel level,
+                            const char* file,
+                            int line,
+                            const char* func,
+                            const char* message,
+                            bool flush) {}
+
+  // Called for messages without source location (e.g. from checks.cc).
+  virtual void OnLogMessage(LogLevel level, const char* message, bool flush) {}
+};
 
 // Register (or replace) the log handler. Pass nullptr to silence all output.
-void SetLogCallback(LogCallback callback);
+void SetLogCallback(ILogCallback* callback);
 
 // spdlog::level::level_enum ConvertLevel(LogLevel l) {
 //   switch (l) {
@@ -136,6 +144,12 @@ void Log(const char* file,
   internal::LogMessage(
       kLevel, file, line, func,
       fmt::format(fmt_str, std::forward<Args>(args)...).c_str());
+}
+
+template <LogLevel kLevel, typename... Args>
+void LogBase(fmt::format_string<Args...> fmt_str, Args&&... args) {
+  internal::LogMessage(
+      kLevel, fmt::format(fmt_str, std::forward<Args>(args)...).c_str());
 }
 
 }  // namespace base

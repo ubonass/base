@@ -27,34 +27,55 @@ const char* ToString(base::LogLevel level) {
   return "?????";
 }
 
-void ConsoleLogger(base::LogLevel level, const char* file, int line,
-                   const char* func, const char* message, bool /*flush*/) {
-  if (file && file[0]) {
-    std::cout << "[" << ToString(level) << "] (" << file << ":" << line
-              << " " << func << "): " << message << '\n';
-  } else {
+class ConsoleLogger : public base::ILogCallback {
+ public:
+  void OnLogMessage(base::LogLevel level,
+                    const char* file,
+                    int line,
+                    const char* func,
+                    const char* message,
+                    bool /*flush*/) override {
+    std::cout << "[" << ToString(level) << "] (" << file << ":" << line << " "
+              << func << "): " << message << '\n';
+  }
+
+  void OnLogMessage(base::LogLevel level,
+                    const char* message,
+                    bool /*flush*/) override {
     std::cout << "[" << ToString(level) << "] " << message << '\n';
   }
-}
+};
 
-void StderrLogger(base::LogLevel level, const char* file, int line,
-                  const char* func, const char* message, bool /*flush*/) {
-  if (file && file[0]) {
+class StderrLogger : public base::ILogCallback {
+ public:
+  void OnLogMessage(base::LogLevel level,
+                    const char* file,
+                    int line,
+                    const char* func,
+                    const char* message,
+                    bool /*flush*/) override {
     std::fprintf(stderr, "[%s](stderr) (%s:%d %s): %s\n", ToString(level),
                  file, line, func, message);
-  } else {
+  }
+
+  void OnLogMessage(base::LogLevel level,
+                    const char* message,
+                    bool /*flush*/) override {
     std::fprintf(stderr, "[%s](stderr) %s\n", ToString(level), message);
   }
-}
+};
 
 }  // namespace
 
 int main() {
+  ConsoleLogger console_logger;
+  StderrLogger stderr_logger;
+
   // ------------------------------------------------------------------
   // Demo 1: every log level
   // ------------------------------------------------------------------
   std::cout << "=== Demo 1: All log levels ===\n";
-  base::SetLogCallback(ConsoleLogger);
+  base::SetLogCallback(&console_logger);
 
   LOGT("Trace - finest granularity");
   LOGD("Debug - diagnostic detail");
@@ -87,7 +108,7 @@ int main() {
   // ------------------------------------------------------------------
   std::cout << "\n=== Demo 4: Replacing callback at runtime ===\n";
 
-  base::SetLogCallback(StderrLogger);
+  base::SetLogCallback(&stderr_logger);
   LOGI("This line is routed to stderr via the new callback");
   LOGE("Error also via stderr callback");
 
@@ -104,7 +125,7 @@ int main() {
   // ------------------------------------------------------------------
   // Restore and wrap up
   // ------------------------------------------------------------------
-  base::SetLogCallback(ConsoleLogger);
+  base::SetLogCallback(&console_logger);
   LOGI("Callback restored - logging is active again");
 
   return 0;
