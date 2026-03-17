@@ -36,5 +36,7 @@ int64_t CurrentTimeMillis();
 
 Timestamp CurrentTimestamp();
 
+void SyncTime(int64_t time_from_server_offset_us);
+
 }  // namespace base
 #endif  // BASE_TIME_UTILS_H_
