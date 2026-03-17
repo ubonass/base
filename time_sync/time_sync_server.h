@@ -1,6 +1,8 @@
 #ifndef TIME_SYNC_SERVER_H
 #define TIME_SYNC_SERVER_H
 
+#include <atomic>
+
 #include "socket.h"
 #include "time_sync_common.h"
 
@@ -21,9 +23,15 @@ class TimeSyncServer {
   // thread or process.
   void Run();
 
+  // Request the server loop to stop and close the underlying socket. Safe
+  // to call from another thread; Run() will return shortly after Stop()
+  // is called.
+  void Stop();
+
  private:
   uint16_t port_;
   SocketFd socket_ = kInvalidSocketFd;
+  std::atomic<bool> running_{false};
 };
 
 }  // namespace base

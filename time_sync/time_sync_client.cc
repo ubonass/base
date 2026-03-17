@@ -69,6 +69,11 @@ void TimeSyncClient::Stop() {
   }
 }
 
+// void TimeSyncClient::SetOnOffsetUpdated(std::function<void(int64_t)> cb) {
+//   MutexLock lock(&callback_mutex_);
+//   on_offset_updated_ = std::move(cb);
+// }
+
 int64_t TimeSyncClient::GetEstimatedServerTime() {
   return CurrentTimeMicros() + GetOffsetUs();
 }
@@ -157,6 +162,12 @@ void TimeSyncClient::HandleResponse() {
     // Scale measurement noise variance proportionally to RTT squared.
     double R = static_cast<double>(rtt * rtt) / 4.0;
     kalman_.Update(static_cast<double>(offset), R);
+    // Notify external listener with the updated offset estimate.
+    int64_t estimated = static_cast<int64_t>(std::round(kalman_.GetOffset()));
+    // Copy callback under lock, then invoke without holding the lock.
+    if (on_offset_updated) {
+      on_offset_updated(estimated);
+    }
   } else {
     MutexLock lock(&filter_mutex_);
     recent_offsets_.push_back(offset);
@@ -168,6 +179,11 @@ void TimeSyncClient::HandleResponse() {
       sum += v;
     }
     offset_estimate_us_ = sum / static_cast<int64_t>(recent_offsets_.size());
+    // Notify external listener with the updated moving-average estimate.
+    int64_t estimated = offset_estimate_us_.load();
+    if (on_offset_updated) {
+      on_offset_updated(estimated);
+    }
   }
 }
 

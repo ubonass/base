@@ -25,18 +25,21 @@ TimeSyncServer::TimeSyncServer(uint16_t port) : port_(port) {
 }
 
 TimeSyncServer::~TimeSyncServer() {
-  if (socket_ != kInvalidSocketFd) {
-    (void)Close(socket_);
-  }
+  // Ensure the loop is stopped and the socket is closed on destruction.
+  Stop();
 }
 
 void TimeSyncServer::Run() {
   char buffer[sizeof(SyncMessage)];
+  running_.store(true);
 
-  while (true) {
+  while (running_.load()) {
     // Wait up to 100 ms for an incoming packet.
     fd_set read_set;
     FD_ZERO(&read_set);
+    if (socket_ == kInvalidSocketFd) {
+      break;
+    }
     FD_SET(socket_, &read_set);
     struct timeval tv{0, 100000};  // 100 ms
 
@@ -81,8 +84,18 @@ void TimeSyncServer::Run() {
       LOGE("SendTo failed: {}", send_result.status().message());
     }
   }
+
+  running_.store(false);
 }
 
+void TimeSyncServer::Stop() {
+  // Mark the loop as not running and close the socket to wake up select().
+  running_.store(false);
+  if (socket_ != kInvalidSocketFd) {
+    (void)Close(socket_);
+    socket_ = kInvalidSocketFd;
+  }
+}
 }  // namespace base
 
 #if 0

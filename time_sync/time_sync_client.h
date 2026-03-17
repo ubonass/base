@@ -3,6 +3,7 @@
 
 #include <atomic>
 #include <deque>
+#include <functional>
 #include <string>
 
 #include "mutex.h"
@@ -46,6 +47,15 @@ class TimeSyncClient {
   // A positive value means the server clock is ahead of the local clock.
   // Thread-safe; may be called from any thread after Start().
   int64_t GetOffsetUs();
+
+  // Install a callback that will be invoked after each completed probe with
+  // the current offset estimate (in microseconds). The callback will be
+  // invoked from the internal sync thread; callers should ensure the
+  // callback is thread-safe. Passing an empty function clears the callback.
+  // void SetOnOffsetUpdated(std::function<void(int64_t)> cb);
+
+  using OffsetUpdatedCallback = std::function<void(int64_t)>;
+  OffsetUpdatedCallback on_offset_updated;
 
  private:
   void SyncLoop(int interval_ms, int probes_per_interval);
