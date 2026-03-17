@@ -13,18 +13,29 @@
 namespace {
 std::string g_last_log;
 
-void CapturingCallback(base::LogLevel /*level*/, const char* /*file*/,
-                       int /*line*/, const char* /*func*/,
-                       const char* msg, bool /*flush*/) {
-  g_last_log = msg ? msg : "";
-}
+// Adapter that captures the last log message into g_last_log.
+// Implements ILogCallback so it can be passed to base::SetLogCallback().
+class CapturingCallback : public base::ILogCallback {
+ public:
+  void OnLogMessage(base::LogLevel /*level*/, const char* /*file*/,
+                    int /*line*/, const char* /*func*/, const char* msg,
+                    bool /*flush*/) override {
+    g_last_log = msg ? msg : "";
+  }
+  void OnLogMessage(base::LogLevel /*level*/, const char* msg,
+                    bool /*flush*/) override {
+    g_last_log = msg ? msg : "";
+  }
+};
+
+CapturingCallback g_callback;
 }  // namespace
 
 class ChecksFixture : public ::testing::Test {
  protected:
   void SetUp() override {
     g_last_log.clear();
-    base::SetLogCallback(CapturingCallback);
+    base::SetLogCallback(&g_callback);
   }
   void TearDown() override { base::SetLogCallback(nullptr); }
 };

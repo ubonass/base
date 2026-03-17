@@ -160,6 +160,13 @@ if(APPLE)
   target_link_libraries(${PROJECT_NAME} PUBLIC "-framework Foundation")
 endif()
 
+target_sources(
+  ${PROJECT_NAME} PRIVATE
+    time_sync/time_sync_common.cc
+    time_sync/time_sync_server.cc 
+    time_sync/time_sync_client.cc
+)
+
 # Public headers are in this directory; consumers only need to include "base.h".
 # io/ is also public so consumers can use #include "io/socket.h".
 target_include_directories(${PROJECT_NAME} PUBLIC

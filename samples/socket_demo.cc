@@ -4,27 +4,27 @@
 // EventLoop socket-registration API for asynchronous TCP communication.
 //
 // Architecture
-// ─────────────────────────────────────────────────────────────────────
+// ---------------------------------------------------------------------
 //  TcpEchoServer
-//    • Owns a dedicated Executor ("EchoServer").
-//    • Registers a non-blocking listening socket with the EventLoop so that
+//    * Owns a dedicated Executor ("EchoServer").
+//    * Registers a non-blocking listening socket with the EventLoop so that
 //      accept(), recv() and error handling are all event-driven callbacks
 //      (SocketEventListener::OnSocketEvent).
-//    • Echoes every byte it receives back to the sender.
+//    * Echoes every byte it receives back to the sender.
 //
 //  TcpClient
-//    • Owns a dedicated Executor ("Client-N").
-//    • Uses a blocking connect() (simple and cross-platform) then switches to
+//    * Owns a dedicated Executor ("Client-N").
+//    * Uses a blocking connect() (simple and cross-platform) then switches to
 //      non-blocking I/O and registers the connected socket with its own
 //      EventLoop for event-driven receive.
-//    • Posts the connect+send work as tasks so the work runs on the
+//    * Posts the connect+send work as tasks so the work runs on the
 //      Executor's background thread.
 //
 // Three demos are run from main():
-//   Demo1 – Single client sends multiple short messages; server echoes them.
-//   Demo2 – Client sends a large 32 KB payload; server echoes it back.
-//   Demo3 – Three independent clients connect and send concurrently.
-// ─────────────────────────────────────────────────────────────────────
+//   Demo1 - Single client sends multiple short messages; server echoes them.
+//   Demo2 - Client sends a large 32 KB payload; server echoes it back.
+//   Demo3 - Three independent clients connect and send concurrently.
+// ---------------------------------------------------------------------
 
 #include <algorithm>
 #include <atomic>
@@ -207,7 +207,7 @@ class TcpEchoServer : public base::SocketEventListener {
         auto preview = data.substr(0, std::min<size_t>(data.size(), 60));
         std::cout << "[server] recv " << data.size() << " bytes from fd=" << fd
                   << "  \"" << std::string(preview.data(), preview.size())
-                  << (data.size() > 60 ? "…" : "") << "\"\n";
+                  << (data.size() > 60 ? "..." : "") << "\"\n";
 
         // Echo the data back to the same client.
         SendAll(fd, data);
@@ -348,7 +348,7 @@ class TcpClient : public base::SocketEventListener {
         std::cout << "[" << name_ << "] send[" << i << "] " << msg.size()
                   << " bytes: \""
                   << msg.substr(0, std::min<size_t>(msg.size(), 60))
-                  << (msg.size() > 60 ? "…" : "") << "\"\n";
+                  << (msg.size() > 60 ? "..." : "") << "\"\n";
         if (!SendAll(fd_, msg))
           break;
       }
@@ -379,7 +379,7 @@ class TcpClient : public base::SocketEventListener {
         auto preview = data.substr(0, std::min<size_t>(data.size(), 60));
         std::cout << "[" << name_ << "] echo recv " << data.size()
                   << " bytes: \"" << std::string(preview.data(), preview.size())
-                  << (data.size() > 60 ? "…" : "") << "\"\n";
+                  << (data.size() > 60 ? "..." : "") << "\"\n";
 
         ++echoes_received_;
         if (echoes_received_ >= expected_echoes_) {

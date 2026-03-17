@@ -60,6 +60,36 @@ endif()
 set_target_properties(socket_demo PROPERTIES FOLDER "${PROJECT_NAME}/samples")
 
 
+add_executable(time_sync_server_sample
+  time_sync_server_sample.cc
+)
+
+target_link_libraries(time_sync_server_sample
+  PRIVATE
+    ${PROJECT_NAME}
+)
+
+if(MSVC)
+  target_compile_options(time_sync_server_sample PRIVATE /W4 /wd4127)
+endif()
+
+set_target_properties(time_sync_server_sample PROPERTIES FOLDER "${PROJECT_NAME}/samples")
+
+add_executable(time_sync_client_sample
+  time_sync_client_sample.cc
+)
+
+target_link_libraries(time_sync_client_sample
+  PRIVATE
+    ${PROJECT_NAME}
+)
+
+if(MSVC)
+  target_compile_options(time_sync_client_sample PRIVATE /W4 /wd4127)
+endif()
+
+set_target_properties(time_sync_client_sample PROPERTIES FOLDER "${PROJECT_NAME}/samples")
+
 if (BASE_BUILD_WEBSOCKETS)
 
   add_executable(client_ws
