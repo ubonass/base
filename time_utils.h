@@ -36,7 +36,9 @@ int64_t CurrentTimeMillis();
 
 Timestamp CurrentTimestamp();
 
-void SyncTime(int64_t time_from_server_offset_us);
+void SetBaseNanos(int64_t base_nanos);
+
+void SyncTime(int64_t time_offset_nanos);
 
 }  // namespace base
 #endif  // BASE_TIME_UTILS_H_
