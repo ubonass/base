@@ -278,20 +278,25 @@ include(GNUInstallDirs)
 if(NOT CMAKE_INSTALL_PREFIX)
   set(CMAKE_INSTALL_PREFIX "${CMAKE_BINARY_DIR}/install" CACHE PATH "Installation Prefix" FORCE)
 endif()
+option(BASE_ENABLE_INSTALL "Install base library targets and headers" OFF)
 
-# Install the static library.
-install(TARGETS ${PROJECT_NAME}
-  ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
-  LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
-  RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
-  OPTIONAL
-)
+if(BASE_ENABLE_INSTALL)
+  # Install the static library.
+  install(TARGETS ${PROJECT_NAME}
+    ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+    OPTIONAL
+  )
 
-# Install public headers, excluding internal subdirectories.
-install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/"
-  DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}"
-  FILES_MATCHING PATTERN "*.h"
-  PATTERN "cmake"   EXCLUDE
-  PATTERN "samples" EXCLUDE
-  PATTERN "tests"   EXCLUDE
-)
+  # Install public headers, excluding internal subdirectories.
+  install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/"
+    DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}"
+    FILES_MATCHING PATTERN "*.h"
+    PATTERN "cmake"   EXCLUDE
+    PATTERN "samples" EXCLUDE
+    PATTERN "tests"   EXCLUDE
+  )
+else()
+  message(STATUS "[base] installation suppressed by BASE_ENABLE_INSTALL=OFF")
+endif()
