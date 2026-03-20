@@ -125,6 +125,9 @@ add_library(${PROJECT_NAME} STATIC
   hex_helper.cc
   string_utils.cc
   zero_memory.cc
+  strings/string_format.cc
+  strings/string_builder.cc
+  sequence_checker_internal.cc
   # task_queue/task_queue_stdlib.cc
   # task_queue/task_queue_factory.cc
 )
@@ -137,6 +140,8 @@ target_sources(${PROJECT_NAME} PRIVATE
 if(WIN32)
   target_sources(${PROJECT_NAME} PRIVATE
     io/event_loop_win.cc
+    win/windows_version.cc
+    win/scoped_com_initializer.cc
   )
 else()
   target_sources(${PROJECT_NAME} PRIVATE
