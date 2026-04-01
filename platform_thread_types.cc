@@ -10,7 +10,7 @@
 
 #include "platform_thread_types.h"
 
-#if defined(__OS_LINUX__)
+#if defined(__OS_LINUX__) || defined(__OS_ANDROID__)
 #include <sys/prctl.h>
 #include <sys/syscall.h>
 #endif

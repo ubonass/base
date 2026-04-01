@@ -24,17 +24,17 @@
 #include <optional>
 
 #include "checks.h"
+#include "logging.h"
 
 #if defined(__OS_ANDROID__)
-#include "stacktrace.h"
+#include "stacktrace/stacktrace.h"
 #endif
 
 namespace base {
 
 #if defined(__OS_ANDROID__)
 void WarnThatTheCurrentThreadIsProbablyDeadlocked() {
-  LOG(WARNING) << "Probable deadlock:";
-  LOG(WARNING) << StackTraceToString(GetStackTrace());
+  LOGW("Probable deadlock:{}", StackTraceToString(GetStackTrace()));
 }
 #endif
 

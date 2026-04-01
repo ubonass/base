@@ -1,4 +1,21 @@
+
 include(FetchContent)
+
+if(ANDROID)
+  add_compile_definitions(_GNU_SOURCE)
+  # ---- 强制 CMake 认为 Threads 存在（关键）----
+  set(THREADS_PREFER_PTHREAD_FLAG ON CACHE BOOL "" FORCE)
+  set(Threads_FOUND TRUE CACHE BOOL "" FORCE)
+  set(CMAKE_USE_PTHREADS_INIT 1 CACHE BOOL "" FORCE)
+  set(CMAKE_THREAD_LIBS_INIT "-pthread" CACHE STRING "" FORCE)
+
+  # ---- 提供 Threads::Threads target ----
+  if(NOT TARGET Threads::Threads)
+    add_library(Threads::Threads INTERFACE IMPORTED)
+    target_compile_options(Threads::Threads INTERFACE -pthread)
+    target_link_options(Threads::Threads INTERFACE -pthread)
+  endif()
+endif()
 
 # Disable libevent features we don't use.
 set(EVENT__DISABLE_OPENSSL    ON  CACHE BOOL   "" FORCE)
@@ -6,6 +23,7 @@ set(EVENT__DISABLE_TESTS      ON  CACHE BOOL   "" FORCE)
 set(EVENT__DISABLE_SAMPLES    ON  CACHE BOOL   "" FORCE)
 set(EVENT__DISABLE_BENCHMARK  ON  CACHE BOOL   "" FORCE)
 set(EVENT__DISABLE_REGRESS    ON  CACHE BOOL   "" FORCE)
+set(EVENT__LIBRARY_TYPE "STATIC" CACHE INTERNAL "default compile lib to static")
 
 FetchContent_Declare(
   libevent

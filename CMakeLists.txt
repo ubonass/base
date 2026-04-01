@@ -172,6 +172,14 @@ target_sources(
     time_sync/time_sync_client.cc
 )
 
+
+if (ANDROID) 
+  target_sources(
+    ${PROJECT_NAME} PRIVATE
+      stacktrace/stacktrace.cc
+  )
+endif()
+
 # Public headers are in this directory; consumers only need to include "base.h".
 # io/ is also public so consumers can use #include "io/socket.h".
 target_include_directories(${PROJECT_NAME} PUBLIC
