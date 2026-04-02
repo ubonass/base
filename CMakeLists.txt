@@ -68,48 +68,44 @@ if(NOT WIN32)
   endif()
 endif()
 
+# option(BASE_BUILD_WEBSOCKETS "Build WebSocket support (zlib, BoringSSL, uWebSockets, IXWebSocket)" ON)
+# if(BASE_BUILD_WEBSOCKETS)
+#   option(BASE_ZLIB_EXTERNAL       "Use externally provided zlib instead of FetchContent"       OFF)
+#   option(BASE_BORINGSSL_EXTERNAL  "Use externally provided BoringSSL instead of FetchContent"  OFF)
+#   option(BASE_UV_EXTERNAL         "Use externally provided LIBUV instead of FetchContent"  OFF)
+#   option(BASE_UWEBSOCKETS_EXTERNAL "Use externally provided uWebSockets instead of FetchContent" OFF)
+#   option(BASE_IXWEBSOCKET_EXTERNAL "Use externally provided IXWebSocket instead of FetchContent" OFF)
 
-option(BASE_BUILD_WEBSOCKETS "Build WebSocket support (zlib, BoringSSL, uWebSockets, IXWebSocket)" ON)
+#   if(BASE_ZLIB_EXTERNAL)
+#     message(STATUS "[base] zlib: using external installation")
+#   else()
+#     include(zlib)
+#   endif()
 
-if(BASE_BUILD_WEBSOCKETS)
+#   if(BASE_BORINGSSL_EXTERNAL)
+#     message(STATUS "[base] BoringSSL: using external installation")
+#   else()
+#     include(boringssl)
+#   endif()
 
-  option(BASE_ZLIB_EXTERNAL       "Use externally provided zlib instead of FetchContent"       OFF)
-  option(BASE_BORINGSSL_EXTERNAL  "Use externally provided BoringSSL instead of FetchContent"  OFF)
-  option(BASE_UV_EXTERNAL         "Use externally provided LIBUV instead of FetchContent"  OFF)
-  option(BASE_UWEBSOCKETS_EXTERNAL "Use externally provided uWebSockets instead of FetchContent" OFF)
-  option(BASE_IXWEBSOCKET_EXTERNAL "Use externally provided IXWebSocket instead of FetchContent" OFF)
+#   if(BASE_UV_EXTERNAL)
+#     message(STATUS "[base] LIBUV: using external installation")
+#   else()
+#     include(libuv)
+#   endif()
 
-  if(BASE_ZLIB_EXTERNAL)
-    message(STATUS "[base] zlib: using external installation")
-  else()
-    include(zlib)
-  endif()
+#   if(BASE_UWEBSOCKETS_EXTERNAL)
+#     message(STATUS "[base] uWebSockets: using external installation")
+#   else()
+#     include(uWebSockets)
+#   endif()
 
-  if(BASE_BORINGSSL_EXTERNAL)
-    message(STATUS "[base] BoringSSL: using external installation")
-  else()
-    include(boringssl)
-  endif()
-
-  if(BASE_UV_EXTERNAL)
-    message(STATUS "[base] LIBUV: using external installation")
-  else()
-    include(libuv)
-  endif()
-
-  if(BASE_UWEBSOCKETS_EXTERNAL)
-    message(STATUS "[base] uWebSockets: using external installation")
-  else()
-    include(uWebSockets)
-  endif()
-
-  if(BASE_IXWEBSOCKET_EXTERNAL)
-    message(STATUS "[base] IXWebSocket: using external installation")
-  else()
-    include(IXWebSocket)
-  endif()
-
-endif()
+#   if(BASE_IXWEBSOCKET_EXTERNAL)
+#     message(STATUS "[base] IXWebSocket: using external installation")
+#   else()
+#     include(IXWebSocket)
+#   endif()
+# endif()
 
 add_library(${PROJECT_NAME} STATIC
   logging.cc
@@ -208,13 +204,13 @@ if(NOT WIN32)
   )
 endif()
 
-if(BASE_BUILD_WEBSOCKETS)
-  target_link_libraries(${PROJECT_NAME}
-    PUBLIC
-      uWebSockets  # header-only interface; transitively pulls in uSockets, ssl, crypto, zlib
-      ixwebsocket  # IXWebSocket static lib; already links ssl/crypto via find_package(OpenSSL)
-  )
-endif()
+# if(BASE_BUILD_WEBSOCKETS)
+#   target_link_libraries(${PROJECT_NAME}
+#     PUBLIC
+#       uWebSockets  # header-only interface; transitively pulls in uSockets, ssl, crypto, zlib
+#       ixwebsocket  # IXWebSocket static lib; already links ssl/crypto via find_package(OpenSSL)
+#   )
+# endif()
 
 if(MSVC)
   # NOMINMAX: prevent windows.h from defining min/max macros, which would
