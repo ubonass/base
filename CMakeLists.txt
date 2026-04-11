@@ -243,6 +243,11 @@ else()
   target_compile_options(${PROJECT_NAME}
     PRIVATE -Wall -Wextra -Werror -Wno-unused-parameter
   )
+  if(ANDROID)
+    # NDK 27+ libc++ deprecates char_traits<T> for non-standard T, which
+    # triggers inside fmt. Suppress until fmt is updated.
+    target_compile_options(${PROJECT_NAME} PRIVATE -Wno-deprecated-declarations)
+  endif()
 endif()
 
 # display the base library in a "base" folder in IDEs that support it (e.g. Visual Studio)
