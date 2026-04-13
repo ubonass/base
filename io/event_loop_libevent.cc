@@ -164,6 +164,11 @@ void LibeventEventLoop::SetCurrentThread() {
   current_task_queue_setter_.emplace(this);
 }
 
+void LibeventEventLoop::ClearCurrentThread() {
+  DCHECK(IsCurrent());
+  current_task_queue_setter_.reset();
+}
+
 // ---------------------------------------------------------------------------
 // Socket events
 // ---------------------------------------------------------------------------

@@ -45,6 +45,7 @@ class EventLoopWin : public EventLoop {
   void RunEventLoopOnce(TimeDelta default_timeout) override;
 
   void SetCurrentThread() override;
+  void ClearCurrentThread() override;
 
   void WakeUp() override { ::WSASetEvent(wakeup_ev_); }
 
@@ -109,8 +110,8 @@ class EventLoopWin : public EventLoop {
   bool has_artificial_events_pending_ = false;
   std::atomic<bool> attached_;
   std::atomic<bool> stop_;
-  // Holds the current-task-queue registration for the lifetime of the thread.
-  // Set by SetCurrentThread(); destroyed when EventLoopWin is destroyed.
+  // Holds the current-task-queue registration while the thread is running.
+  // Set by SetCurrentThread(); cleared by ClearCurrentThread() before thread exit.
   std::optional<CurrentTaskQueueSetter> current_queue_setter_;
 };
 

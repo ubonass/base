@@ -163,6 +163,15 @@ void EventLoopWin::SetCurrentThread() {
   attached_.store(true, std::memory_order_release);
 }
 
+void EventLoopWin::ClearCurrentThread() {
+  // Must be called on the EventLoop's own thread (before the thread exits)
+  // so that the thread_local TLS is correctly restored.  If this is not
+  // called, ~EventLoopWin (which may run on a DIFFERENT thread) would
+  // corrupt that other thread's TLS by resetting it to nullptr.
+  DCHECK(IsCurrent());
+  current_queue_setter_.reset();
+}
+
 // ---------------------------------------------------------------------------
 // Task posting
 // ---------------------------------------------------------------------------

@@ -48,6 +48,7 @@ class LibeventEventLoop : public EventLoop {
   // Binds this event loop to the current thread so that IsCurrent() returns
   // true on that thread. Must be called once before RunEventLoopOnce().
   void SetCurrentThread() override;
+  void ClearCurrentThread() override;
 
   void RunEventLoopOnce(TimeDelta default_timeout) override;
 

@@ -93,6 +93,12 @@ void Executor::RunThreadMain() {
   while (!event_loop_->IsQuitting()) {
     event_loop_->RunEventLoopOnce(TimeDelta::PlusInfinity());
   }
+
+  // Clear the thread-local current-task-queue association while still on
+  // this thread.  The EventLoop destructor will run on whatever thread
+  // destroys the Executor, and ~CurrentTaskQueueSetter would corrupt
+  // that thread's TLS if we left the reset to the destructor.
+  event_loop_->ClearCurrentThread();
 }
 
 }  // namespace base

@@ -76,6 +76,12 @@ class EventLoop : public TaskQueueBase {
   // main loop.
   virtual void SetCurrentThread() = 0;
 
+  // Clears the thread-local current-task-queue association established by
+  // SetCurrentThread().  Must be called on the same thread before it exits,
+  // to prevent the destructor (running on a different thread) from corrupting
+  // another thread's TLS.
+  virtual void ClearCurrentThread() = 0;
+
   // Wakes up a blocking RunEventLoopOnce() call, if any.
   virtual void WakeUp() = 0;
 
