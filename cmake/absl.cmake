@@ -1,13 +1,28 @@
 include(FetchContent)
 
 # Propagate the project's C++ standard to absl to avoid ABI mismatch.
-set(ABSL_PROPAGATE_CXX_STD ON CACHE BOOL "" FORCE)
+set(ABSL_PROPAGATE_CXX_STD ON  CACHE BOOL "" FORCE)
 set(ABSL_ENABLE_INSTALL     OFF CACHE BOOL "" FORCE)
+# Disable all tests and benchmarks — prevents absl from downloading GoogleTest.
+set(ABSL_BUILD_TESTING      OFF CACHE BOOL "" FORCE)
+set(ABSL_BUILD_TEST_HELPERS OFF CACHE BOOL "" FORCE)
+set(BUILD_TESTING           OFF CACHE BOOL "" FORCE)
+
+# Abseil >= 20211102 requires GCC 7+.
+# Fall back to the last LTS that still accepts GCC 6 when cross-compiling
+# with an older toolchain (e.g. OpenWrt GCC 6.4.1).
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND
+   CMAKE_CXX_COMPILER_VERSION VERSION_LESS "7.0")
+  set(_absl_tag "20210324.2")
+  message(STATUS "Abseil: GCC ${CMAKE_CXX_COMPILER_VERSION} < 7, using tag ${_absl_tag}")
+else()
+  set(_absl_tag "20240722.0")
+endif()
 
 FetchContent_Declare(
   abseil-cpp
   GIT_REPOSITORY https://github.com/abseil/abseil-cpp.git
-  GIT_TAG        20240722.0
+  GIT_TAG        ${_absl_tag}
   GIT_SHALLOW    TRUE
   # FIND_PACKAGE_ARGS NAMES absl  # use an already-provided absl if available
   EXCLUDE_FROM_ALL              # only compile targets that are actually linked
