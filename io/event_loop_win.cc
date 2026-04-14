@@ -185,7 +185,7 @@ void EventLoopWin::PostTaskImpl(absl::AnyInvocable<void() &&> task,
 
 void EventLoopWin::PostDelayedTaskImpl(absl::AnyInvocable<void() &&> task,
                                        TimeDelta delay,
-                                       std::optional<Timestamp> start_time,
+                                       absl::optional<Timestamp> start_time,
                                        const Location& location) {
   Timestamp now = CurrentTimestamp();
   if (start_time && now > *start_time) {

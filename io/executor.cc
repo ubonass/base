@@ -72,7 +72,7 @@ void Executor::PostTask(absl::AnyInvocable<void() &&> task,
 
 void Executor::PostDelayedTask(absl::AnyInvocable<void() &&> task,
                                TimeDelta delay,
-                               std::optional<Timestamp> start_time,
+                               absl::optional<Timestamp> start_time,
                                const Location& location) {
   // Delegate to the EventLoop which handles timer scheduling internally.
   event_loop_->PostDelayedTask(std::move(task), delay, start_time, location);

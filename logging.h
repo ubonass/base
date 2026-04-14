@@ -6,6 +6,24 @@
 #include <atomic>
 #include <sstream>
 
+// When absl::string_view is NOT an alias of std::string_view (e.g. GCC 6
+// where <string_view> doesn't exist), fmt doesn't know how to format it.
+// Provide a specialization so LOGX("{}", some_absl_string_view) compiles.
+#include "absl/strings/string_view.h"
+#ifndef ABSL_USES_STD_STRING_VIEW
+FMT_BEGIN_NAMESPACE
+template <>
+struct formatter<absl::string_view> : formatter<string_view> {
+  template <typename FormatContext>
+  auto format(absl::string_view sv, FormatContext& ctx) const
+      -> decltype(ctx.out()) {
+    return formatter<string_view>::format(
+        string_view(sv.data(), sv.size()), ctx);
+  }
+};
+FMT_END_NAMESPACE
+#endif  // !ABSL_USES_STD_STRING_VIEW
+
 namespace base {
 
 enum class LogLevel {

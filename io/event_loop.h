@@ -9,6 +9,7 @@
 #include <memory>
 
 #include "absl/base/attributes.h"
+#include "cpp17_compat.h"
 #include "socket.h"
 #include "task_queue_base.h"
 #include "units/time_delta.h"
@@ -18,9 +19,9 @@ namespace base {
 // A bitmask indicating a set of I/O events.
 using SocketEventMask = uint8_t;
 
-inline constexpr SocketEventMask kSocketEventReadable = 0x01;
-inline constexpr SocketEventMask kSocketEventWritable = 0x02;
-inline constexpr SocketEventMask kSocketEventError = 0x04;
+BASE_INLINE_CONSTEXPR SocketEventMask kSocketEventReadable = 0x01;
+BASE_INLINE_CONSTEXPR SocketEventMask kSocketEventWritable = 0x02;
+BASE_INLINE_CONSTEXPR SocketEventMask kSocketEventError = 0x04;
 
 class EventLoop;
 

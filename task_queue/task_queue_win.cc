@@ -15,7 +15,7 @@
 #include <algorithm>
 #include <functional>
 #include <memory>
-#include <optional>
+#include "absl/types/optional.h"
 #include <queue>
 #include <utility>
 // clang-format off
@@ -90,7 +90,7 @@ class TaskQueueWin : public TaskQueueBase {
 
   void PostDelayedTaskImpl(absl::AnyInvocable<void() &&> task,
                            TimeDelta delay,
-                           std::optional<Timestamp> start_time,
+                           absl::optional<Timestamp> start_time,
                            const PostDelayedTaskTraits& traits,
                            const Location& location) override;
 
@@ -135,7 +135,7 @@ TaskQueueWin::TaskQueueWin(absl::string_view queue_name,
 
 void TaskQueueWin::Delete() {
   DCHECK(!IsCurrent());
-  CHECK(thread_.GetHandle() != std::nullopt);
+  CHECK(thread_.GetHandle() != absl::nullopt);
   while (
       !::PostThreadMessage(GetThreadId(*thread_.GetHandle()), WM_QUIT, 0, 0)) {
     CHECK_EQ(ERROR_NOT_ENOUGH_QUOTA, ::GetLastError());
@@ -157,7 +157,7 @@ void TaskQueueWin::PostTaskImpl(absl::AnyInvocable<void() &&> task,
 
 void TaskQueueWin::PostDelayedTaskImpl(absl::AnyInvocable<void() &&> task,
                                        TimeDelta delay,
-                                       std::optional<Timestamp> start_time,
+                                       absl::optional<Timestamp> start_time,
                                        const PostDelayedTaskTraits& traits,
                                        const Location& location) {
   if (delay <= TimeDelta::Zero()) {
@@ -171,7 +171,7 @@ void TaskQueueWin::PostDelayedTaskImpl(absl::AnyInvocable<void() &&> task,
   }
 
   auto* task_info = new DelayedTask(now + delay, next_sequence_num_++, std::move(task));
-  CHECK(thread_.GetHandle() != std::nullopt);
+  CHECK(thread_.GetHandle() != absl::nullopt);
   if (!::PostThreadMessage(GetThreadId(*thread_.GetHandle()),
                            WM_QUEUE_DELAYED_TASK, 0,
                            reinterpret_cast<LPARAM>(task_info))) {

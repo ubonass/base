@@ -62,7 +62,7 @@ class Executor {
   // (defaults to now).  Safe to call from any thread.
   void PostDelayedTask(absl::AnyInvocable<void() &&> task,
                        TimeDelta delay,
-                       std::optional<Timestamp> start_time = CurrentTimestamp(),
+                       absl::optional<Timestamp> start_time = CurrentTimestamp(),
                        const Location& location = Location());
 
   // Provides direct access to the underlying EventLoop for socket registration

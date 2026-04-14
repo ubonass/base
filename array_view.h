@@ -15,8 +15,14 @@
 #include <array>
 #include <cstddef>
 #include <iterator>
-#include <span>
 #include <type_traits>
+
+// <span> is a C++20 header; only include when available.
+#if __cplusplus >= 202002L
+#include <span>
+#endif
+
+#include "cpp17_compat.h"
 
 #include "absl/base/macros.h"
 #include "checks.h"

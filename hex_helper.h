@@ -2,9 +2,9 @@
 #define BASE_HEX_HELPER_H
 
 #include <cstdint>
-#include <optional>
+#include "absl/strings/string_view.h"
+#include "absl/types/optional.h"
 #include <string>
-#include <string_view>
 #include <vector>
 
 #include "absl/types/span.h"
@@ -25,7 +25,7 @@
 //   // 2. Encode a binary string (e.g. from a struct cast to bytes)
 //   MyStruct s = ...;
 //   std::string hex = base::BytesToHexString(
-//       std::string_view(reinterpret_cast<const char*>(&s), sizeof(s)));
+//       absl::string_view(reinterpret_cast<const char*>(&s), sizeof(s)));
 //
 //   // 3. Decode to std::vector<uint8_t>
 //   auto bytes = base::HexStringToBytes("deadbeef");
@@ -39,7 +39,7 @@
 //   std::memcpy(&s, bytes->data(), sizeof(s));
 //
 // Error handling:
-//   HexStringToBytes returns std::nullopt when the input has odd length
+//   HexStringToBytes returns absl::nullopt when the input has odd length
 //   or contains characters outside [0-9 a-f A-F].
 // ---------------------------------------------------------------------------
 
@@ -53,15 +53,15 @@ namespace base {
 //       "\xDE\xAD"    → "dead"
 // ---------------------------------------------------------------------------
 std::string BytesToHexString(absl::Span<const uint8_t> bytes);
-std::string BytesToHexString(std::string_view bytes);
+std::string BytesToHexString(absl::string_view bytes);
 
 // ---------------------------------------------------------------------------
 // Decoding — hex string → bytes
 //
-// Returns std::nullopt when |hex| has odd length or contains non-hex
+// Returns absl::nullopt when |hex| has odd length or contains non-hex
 // characters; on success the contained value holds the raw byte sequence.
 // ---------------------------------------------------------------------------
-std::optional<std::vector<uint8_t>> HexStringToBytes(std::string_view hex);
+absl::optional<std::vector<uint8_t>> HexStringToBytes(absl::string_view hex);
 
 }  // namespace base
 

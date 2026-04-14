@@ -62,7 +62,7 @@ class EventLoopWin : public EventLoop {
 
   void PostDelayedTaskImpl(absl::AnyInvocable<void() &&> task,
                            TimeDelta delay,
-                           std::optional<Timestamp> start_time,
+                           absl::optional<Timestamp> start_time,
                            const Location& location) override;
 
   // Drains pending_ and runs all queued tasks (called on WSA_WAKEUP_EVENT).
@@ -112,7 +112,7 @@ class EventLoopWin : public EventLoop {
   std::atomic<bool> stop_;
   // Holds the current-task-queue registration while the thread is running.
   // Set by SetCurrentThread(); cleared by ClearCurrentThread() before thread exit.
-  std::optional<CurrentTaskQueueSetter> current_queue_setter_;
+  absl::optional<CurrentTaskQueueSetter> current_queue_setter_;
 };
 
 }  // namespace base

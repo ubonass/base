@@ -7,6 +7,8 @@
 #include <limits>
 #include <type_traits>
 
+#include "cpp17_compat.h"
+
 #include "checks.h"
 #include "numerics/divide_round.h"
 #include "numerics/safe_conversions.h"

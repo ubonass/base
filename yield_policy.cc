@@ -11,7 +11,7 @@
 
 #include "absl/base/attributes.h"
 #include "absl/base/config.h"
-#include "absl/log/absl_check.h"
+#include "checks.h"
 #if !defined(ABSL_HAVE_THREAD_LOCAL) && defined(__OS_POSIX__)
 #include <pthread.h>
 #endif
@@ -39,12 +39,12 @@ void SetCurrentYieldPolicy(YieldInterface* ptr) {
 ABSL_CONST_INIT pthread_key_t g_current_yield_policy_tls = 0;
 
 void InitializeTls() {
-  ABSL_CHECK_EQ(pthread_key_create(&g_current_yield_policy_tls, nullptr), 0);
+  CHECK_EQ(pthread_key_create(&g_current_yield_policy_tls, nullptr), 0);
 }
 
 pthread_key_t GetCurrentYieldPolicyTls() {
   static pthread_once_t init_once = PTHREAD_ONCE_INIT;
-  ABSL_CHECK_EQ(pthread_once(&init_once, &InitializeTls), 0);
+  CHECK_EQ(pthread_once(&init_once, &InitializeTls), 0);
   return g_current_yield_policy_tls;
 }
 

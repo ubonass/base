@@ -2,7 +2,7 @@
 #define BASE_IO_EVENT_LOOP_LIBEVENT_H
 
 #include <memory>
-#include <optional>
+#include "absl/types/optional.h"
 #include <queue>
 #include <utility>
 #include <vector>
@@ -69,7 +69,7 @@ class LibeventEventLoop : public EventLoop {
 
   void PostDelayedTaskImpl(absl::AnyInvocable<void() &&> task,
                            TimeDelta delay,
-                           std::optional<Timestamp> start_time,
+                           absl::optional<Timestamp> start_time,
                            const Location& location) override;
 
   event_base* base() { return base_; }
@@ -139,7 +139,7 @@ class LibeventEventLoop : public EventLoop {
   std::atomic<bool> stop_;
 
   // ---- Thread binding -----------------------------------------------------
-  std::optional<CurrentTaskQueueSetter> current_task_queue_setter_;
+  absl::optional<CurrentTaskQueueSetter> current_task_queue_setter_;
 
   // ---- Socket event registrations -----------------------------------------
   RegistrationMap registration_map_;

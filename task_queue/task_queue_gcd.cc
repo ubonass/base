@@ -58,7 +58,7 @@ class TaskQueueGcd final : public TaskQueueBase {
 
   void PostDelayedTaskImpl(absl::AnyInvocable<void() &&> task,
                            TimeDelta delay,
-                           std::optional<Timestamp> start_time,
+                           absl::optional<Timestamp> start_time,
                            const PostDelayedTaskTraits& traits,
                            const Location& location) override;
 
@@ -119,7 +119,7 @@ void TaskQueueGcd::PostTaskImpl(absl::AnyInvocable<void() &&> task,
 
 void TaskQueueGcd::PostDelayedTaskImpl(absl::AnyInvocable<void() &&> task,
                                        TimeDelta delay,
-                                       std::optional<Timestamp> start_time,
+                                       absl::optional<Timestamp> start_time,
                                        const PostDelayedTaskTraits& traits,
                                        const Location& location) {
   auto now = CurrentTimestamp();

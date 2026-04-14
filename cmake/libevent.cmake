@@ -1,4 +1,3 @@
-
 include(FetchContent)
 
 if(ANDROID)
@@ -24,6 +23,15 @@ set(EVENT__DISABLE_SAMPLES    ON  CACHE BOOL   "" FORCE)
 set(EVENT__DISABLE_BENCHMARK  ON  CACHE BOOL   "" FORCE)
 set(EVENT__DISABLE_REGRESS    ON  CACHE BOOL   "" FORCE)
 set(EVENT__LIBRARY_TYPE "STATIC" CACHE INTERNAL "default compile lib to static")
+
+# When cross-compiling, CMake's CHECK_INCLUDE_FILES can pick up headers from
+# the host rather than the target sysroot.  The musl-based OpenWrt toolchain
+# does not provide <sys/random.h>; force the check result so libevent's
+# arc4random.c falls back to /dev/urandom.
+if(CMAKE_CROSSCOMPILING)
+  set(EVENT__HAVE_SYS_RANDOM_H 0 CACHE INTERNAL "" FORCE)
+  set(EVENT__HAVE_GETRANDOM 0 CACHE INTERNAL "" FORCE)
+endif()
 
 FetchContent_Declare(
   libevent

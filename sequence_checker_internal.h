@@ -13,6 +13,7 @@
 #include <string>
 #include <type_traits>
 
+#include "cpp17_compat.h"
 #include "checks.h"
 #include "io/task_queue_base.h"
 #include "mutex.h"
@@ -68,7 +69,7 @@ class SequenceCheckerDoNothing {
 template <typename ThreadLikeObject>
 std::enable_if_t<std::is_base_of_v<SequenceCheckerImpl, ThreadLikeObject>,
                  std::string>
-ExpectationToString([[maybe_unused]] const ThreadLikeObject* checker) {
+ExpectationToString(BASE_MAYBE_UNUSED const ThreadLikeObject* checker) {
 #if RTC_DCHECK_IS_ON
   return checker->ExpectationToString();
 #else

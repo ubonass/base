@@ -11,7 +11,6 @@
 #include "platform_thread.h"
 
 #include <algorithm>
-#include <optional>
 #include <string>
 #include <utility>
 
@@ -123,14 +122,14 @@ PlatformThread::PlatformThread(Handle handle, bool joinable)
 
 PlatformThread::PlatformThread(PlatformThread&& rhs)
     : handle_(rhs.handle_), joinable_(rhs.joinable_) {
-  rhs.handle_ = std::nullopt;
+  rhs.handle_ = absl::nullopt;
 }
 
 PlatformThread& PlatformThread::operator=(PlatformThread&& rhs) {
   Finalize();
   handle_ = rhs.handle_;
   joinable_ = rhs.joinable_;
-  rhs.handle_ = std::nullopt;
+  rhs.handle_ = absl::nullopt;
   return *this;
 }
 
@@ -154,7 +153,7 @@ PlatformThread PlatformThread::SpawnDetached(
                      /*joinable=*/false);
 }
 
-std::optional<PlatformThread::Handle> PlatformThread::GetHandle() const {
+absl::optional<PlatformThread::Handle> PlatformThread::GetHandle() const {
   return handle_;
 }
 
@@ -177,7 +176,7 @@ void PlatformThread::Finalize() {
   if (joinable_)
     CHECK_EQ(0, pthread_join(*handle_, nullptr));
 #endif
-  handle_ = std::nullopt;
+  handle_ = absl::nullopt;
 }
 
 PlatformThread PlatformThread::SpawnThread(

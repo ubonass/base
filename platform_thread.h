@@ -11,9 +11,8 @@
 #ifndef BASE_PLATFORM_THREAD_H_
 #define BASE_PLATFORM_THREAD_H_
 
-#include <optional>
-
 #include "absl/functional/any_invocable.h"
+#include "absl/types/optional.h"
 #include "absl/strings/string_view.h"
 #include "platform_thread_types.h"  // IWYU pragma: keep
 
@@ -99,7 +98,7 @@ class PlatformThread final {
       ThreadAttributes attributes = ThreadAttributes());
 
   // Returns the base platform thread handle of this thread.
-  std::optional<Handle> GetHandle() const;
+  absl::optional<Handle> GetHandle() const;
 
 #if defined(__OS_WIN__)
   // Queue a Windows APC function that runs when the thread is alertable.
@@ -114,7 +113,7 @@ class PlatformThread final {
       ThreadAttributes attributes,
       bool joinable);
 
-  std::optional<Handle> handle_;
+  absl::optional<Handle> handle_;
   bool joinable_ = false;
 };
 

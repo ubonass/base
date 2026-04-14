@@ -176,9 +176,9 @@ void LibeventEventLoop::ClearCurrentThread() {
 bool LibeventEventLoop::RegisterSocket(SocketFd fd,
                                        SocketEventMask events,
                                        SocketEventListener* listener) {
-  auto [it, success] =
+  auto result =
       registration_map_.try_emplace(fd, this, fd, events, listener);
-  return success;
+  return result.second;
 }
 
 bool LibeventEventLoop::UnregisterSocket(SocketFd fd) {
@@ -274,7 +274,7 @@ void LibeventEventLoop::PostTaskImpl(absl::AnyInvocable<void() &&> task,
 
 void LibeventEventLoop::PostDelayedTaskImpl(absl::AnyInvocable<void() &&> task,
                                             TimeDelta delay,
-                                            std::optional<Timestamp> start_time,
+                                            absl::optional<Timestamp> start_time,
                                             const Location& location) {
   Timestamp now = CurrentTimestamp();
   if (start_time && now > *start_time) {

@@ -12,6 +12,7 @@
 #include <sys/socket.h>
 #endif  // defined(_WIN32)
 
+#include "cpp17_compat.h"
 #include "ip_address_family.h"
 #include "socket_address.h"
 
@@ -19,12 +20,12 @@ namespace base {
 
 #if defined(_WIN32)
 using SocketFd = SOCKET;
-inline constexpr SocketFd kInvalidSocketFd = INVALID_SOCKET;
-inline constexpr int kSocketErrorMsgSize = WSAEMSGSIZE;
+BASE_INLINE_CONSTEXPR SocketFd kInvalidSocketFd = INVALID_SOCKET;
+BASE_INLINE_CONSTEXPR int kSocketErrorMsgSize = WSAEMSGSIZE;
 #else
 using SocketFd = int;
-inline constexpr SocketFd kInvalidSocketFd = -1;
-inline constexpr int kSocketErrorMsgSize = EMSGSIZE;
+BASE_INLINE_CONSTEXPR SocketFd kInvalidSocketFd = -1;
+BASE_INLINE_CONSTEXPR int kSocketErrorMsgSize = EMSGSIZE;
 #endif
 
 // Low-level platform-agnostic socket operations. Closely follows the behavior

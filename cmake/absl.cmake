@@ -13,7 +13,7 @@ set(BUILD_TESTING           OFF CACHE BOOL "" FORCE)
 # with an older toolchain (e.g. OpenWrt GCC 6.4.1).
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND
    CMAKE_CXX_COMPILER_VERSION VERSION_LESS "7.0")
-  set(_absl_tag "20210324.2")
+  set(_absl_tag "20220623.0")
   message(STATUS "Abseil: GCC ${CMAKE_CXX_COMPILER_VERSION} < 7, using tag ${_absl_tag}")
 else()
   set(_absl_tag "20240722.0")

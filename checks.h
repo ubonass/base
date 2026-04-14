@@ -22,7 +22,20 @@
 #include "macros.h"
 // clang-format on
 
-#include "absl/strings/has_absl_stringify.h"
+#include "absl/base/config.h"
+// absl/strings/has_absl_stringify.h was introduced in absl LTS 20240116.
+// Older LTS versions (e.g. 20220623) don't ship the header.
+#if defined(ABSL_LTS_RELEASE_VERSION) && ABSL_LTS_RELEASE_VERSION >= 20240116
+#  include "absl/strings/has_absl_stringify.h"
+#  define BASE_HAS_ABSL_STRINGIFY 1
+#else
+#  define BASE_HAS_ABSL_STRINGIFY 0
+   // Provide a fallback that is always false so the enum->underlying_type
+   // overload is always selected on older absl builds.
+   namespace absl {
+   template <typename T> struct HasAbslStringify : std::false_type {};
+   }  // namespace absl
+#endif
 #include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
 #include "logging.h"

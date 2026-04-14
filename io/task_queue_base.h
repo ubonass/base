@@ -10,7 +10,7 @@
 #ifndef BASE_IO_TASK_QUEUE_BASE_H_
 #define BASE_IO_TASK_QUEUE_BASE_H_
 
-#include <optional>
+#include "absl/types/optional.h"
 #include <utility>
 
 #include "absl/functional/any_invocable.h"
@@ -85,7 +85,7 @@ class TaskQueueBase {
   // May be called on any thread or task queue, including this task queue.
   void PostDelayedTask(absl::AnyInvocable<void() &&> task,
                        TimeDelta delay,
-                       std::optional<Timestamp> start_time = CurrentTimestamp(),
+                       absl::optional<Timestamp> start_time = CurrentTimestamp(),
                        const Location& location = Location::Current()) {
     PostDelayedTaskImpl(std::move(task), delay, start_time, location);
   }
@@ -117,7 +117,7 @@ class TaskQueueBase {
   // the PostDelayedTask docs above.
   virtual void PostDelayedTaskImpl(absl::AnyInvocable<void() &&> task,
                                    TimeDelta delay,
-                                   std::optional<Timestamp> start_time,
+                                   absl::optional<Timestamp> start_time,
                                    const Location& location) = 0;
 
   // Users of the TaskQueue should call Stop() before deleting this object.

@@ -16,7 +16,7 @@
 #include <type_traits>
 #include <utility>
 
-#include "absl/strings/has_absl_stringify.h"
+#include "checks.h"  // provides absl::HasAbslStringify (or polyfill on older absl)
 #include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
 #include "array_view.h"

@@ -21,7 +21,7 @@
 #error "Must define either __OS_WIN__ or __OS_POSIX__."
 #endif
 
-#include <optional>
+#include "absl/types/optional.h"
 
 #include "checks.h"
 #include "logging.h"
@@ -31,6 +31,13 @@
 #endif
 
 namespace base {
+
+// C++17 treats static constexpr data members as implicitly inline.
+// Pre-C++17 compilers need explicit out-of-class definitions.
+#if __cplusplus < 201703L
+constexpr TimeDelta Event::kForever;
+constexpr TimeDelta Event::kDefaultWarnDuration;
+#endif
 
 #if defined(__OS_ANDROID__)
 void WarnThatTheCurrentThreadIsProbablyDeadlocked() {
@@ -148,26 +155,26 @@ bool Event::Wait(TimeDelta give_up_after, TimeDelta warn_after) {
   // Instant when we'll log a warning message (because we've been waiting so
   // long it might be a bug), but not yet give up waiting. nullopt if we
   // shouldn't log a warning.
-  const std::optional<timespec> warn_ts =
-      warn_after >= give_up_after ? std::nullopt
-                                  : std::make_optional(GetTimespec(warn_after));
+  const absl::optional<timespec> warn_ts =
+      warn_after >= give_up_after ? absl::nullopt
+                                  : absl::make_optional(GetTimespec(warn_after));
 
   // Instant when we'll stop waiting and return an error. nullopt if we should
   // never give up.
-  const std::optional<timespec> give_up_ts =
+  const absl::optional<timespec> give_up_ts =
       give_up_after.IsPlusInfinity()
-          ? std::nullopt
-          : std::make_optional(GetTimespec(give_up_after));
+          ? absl::nullopt
+          : absl::make_optional(GetTimespec(give_up_after));
 
   ScopedYieldPolicy::YieldExecution();
   pthread_mutex_lock(&event_mutex_);
 
   // Wait for `event_cond_` to trigger and `event_status_` to be set, with the
   // given timeout (or without a timeout if none is given).
-  const auto wait = [&](const std::optional<timespec> timeout_ts) {
+  const auto wait = [&](const absl::optional<timespec> timeout_ts) {
     int error = 0;
     while (!event_status_ && error == 0) {
-      if (timeout_ts == std::nullopt) {
+      if (timeout_ts == absl::nullopt) {
         error = pthread_cond_wait(&event_cond_, &event_mutex_);
       } else {
 #if USE_PTHREAD_COND_TIMEDWAIT_MONOTONIC_NP
@@ -183,7 +190,7 @@ bool Event::Wait(TimeDelta give_up_after, TimeDelta warn_after) {
   };
 
   int error;
-  if (warn_ts == std::nullopt) {
+  if (warn_ts == absl::nullopt) {
     error = wait(give_up_ts);
   } else {
     error = wait(warn_ts);
