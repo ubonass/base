@@ -26,8 +26,10 @@ constexpr bool is_base_of_v = is_base_of<Base, Derived>::value;
 // GCC < 7 does not accept `inline` on variable declarations.
 #if __cplusplus >= 201703L
 #define BASE_INLINE_CONSTEXPR inline constexpr
+#define BASE_INLINE_VAR       inline
 #else
 #define BASE_INLINE_CONSTEXPR constexpr
+#define BASE_INLINE_VAR       static
 #endif
 
 // --- [[maybe_unused]] (C++17 attribute) ---
