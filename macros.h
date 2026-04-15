@@ -14,7 +14,7 @@
 #endif
 #endif
 
-#if _MSVC_LANG >= 201703L
+#if __cplusplus >= 201703L
 #define NODISCARD [[nodiscard]]
 #else
 #define NODISCARD
