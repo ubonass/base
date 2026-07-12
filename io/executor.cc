@@ -14,10 +14,11 @@ namespace {
 // Factory function that returns the platform-appropriate EventLoop.
 // Returns nullptr on unsupported platforms; the CHECK in the constructor
 // turns this into an early, readable failure.
-std::unique_ptr<EventLoop> CreateEventLoop() {
+std::unique_ptr<EventLoop> CreateEventLoop(bool enable_high_resolution_timer) {
 #if defined(_WIN32)
-  return std::make_unique<EventLoopWin>();
+  return std::make_unique<EventLoopWin>(enable_high_resolution_timer);
 #else
+  (void)enable_high_resolution_timer;
   return std::make_unique<LibeventEventLoop>(false);
 #endif
 }
@@ -30,8 +31,11 @@ std::unique_ptr<EventLoop> CreateEventLoop() {
 // necessarily after it is ready), so we additionally wait on attached_event_
 // to guarantee the EventLoop's thread-local state is set before the first
 // PostTask() call from the caller's thread.
-Executor::Executor(absl::string_view queue_name, ThreadPriority priority)
-    : event_loop_(CreateEventLoop()), attached_event_(false, false) {
+Executor::Executor(absl::string_view queue_name,
+                   ThreadPriority priority,
+                   bool enable_high_resolution_timer)
+    : event_loop_(CreateEventLoop(enable_high_resolution_timer)),
+      attached_event_(false, false) {
   CHECK(event_loop_) << "Failed to create EventLoop for Executor";
   thread_ =
       PlatformThread::SpawnJoinable([this] { RunThreadMain(); }, queue_name,

@@ -55,6 +55,17 @@ if(WIN32)
   target_link_libraries(socket_test PRIVATE ws2_32)
 endif()
 
+if(WIN32)
+  add_executable(windows_high_resolution_timer_test
+    windows_high_resolution_timer_test.cc
+  )
+  target_link_libraries(windows_high_resolution_timer_test
+    PRIVATE
+      GTest::gtest_main
+      ${PROJECT_NAME}
+  )
+endif()
+
 include(GoogleTest)
 
 set(TEST_EXECUTABLES
@@ -64,6 +75,10 @@ set(TEST_EXECUTABLES
   type_reflect_test
   socket_test
 )
+
+if(WIN32)
+  list(APPEND TEST_EXECUTABLES windows_high_resolution_timer_test)
+endif()
 
 # display the tests in a "tests" folder in IDEs that support it (e.g. Visual Studio)
 set_target_properties(${TEST_EXECUTABLES} PROPERTIES FOLDER "${PROJECT_NAME}/tests")

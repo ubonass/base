@@ -41,7 +41,9 @@ class Executor {
  public:
   // Creates the EventLoop, spawns a background thread named |queue_name| at
   // the given |priority|, and waits until the thread is ready to accept tasks.
-  Executor(absl::string_view queue_name, ThreadPriority priority);
+  Executor(absl::string_view queue_name,
+           ThreadPriority priority,
+           bool enable_high_resolution_timer = true);
 
   // Calls Stop() if not already stopped, then destroys all resources.
   ~Executor();

@@ -20,6 +20,7 @@
 #include <utility>
 // clang-format off
 #include "multimedia_timer.h"
+#include "high_resolution_timer_win.h"
 // clang-format on
 #include "absl/functional/any_invocable.h"
 #include "absl/strings/string_view.h"
@@ -104,6 +105,7 @@ class TaskQueueWin : public TaskQueueBase {
   void CancelTimers();
 
   MultimediaTimer timer_;
+  HighResolutionTimerWin high_resolution_timer_{true};
   // Since priority_queue<> by defult orders items in terms of
   // largest->smallest, using std::less<>, and we want smallest->largest,
   // we would like to use std::greater<> here.
@@ -196,8 +198,11 @@ void TaskQueueWin::RunPendingTasks() {
 
 void TaskQueueWin::RunThreadMain() {
   CurrentTaskQueueSetter set_current(this);
-  HANDLE handles[2] = {*timer_.event_for_wait(), in_queue_};
   while (true) {
+    HANDLE handles[2] = {
+        high_resolution_timer_.IsValid() ? high_resolution_timer_.handle()
+                                         : *timer_.event_for_wait(),
+        in_queue_};
     // Make sure we do an alertable wait as that's required to allow APCs to run
     // (e.g. required for InitializeQueueThread and stopping the thread in
     // PlatformThread).
@@ -212,8 +217,8 @@ void TaskQueueWin::RunThreadMain() {
 
     if (result == WAIT_OBJECT_0 ||
         (!timer_tasks_.empty() &&
-         ::WaitForSingleObject(*timer_.event_for_wait(), 0) == WAIT_OBJECT_0)) {
-      // The multimedia timer was signaled.
+         ::WaitForSingleObject(handles[0], 0) == WAIT_OBJECT_0)) {
+      high_resolution_timer_.Cancel();
       timer_.Cancel();
       RunDueTasks();
       ScheduleNextTimer();
@@ -305,12 +310,26 @@ void TaskQueueWin::ScheduleNextTimer() {
   const auto& next_task = timer_tasks_.top();
   TimeDelta delay =
       std::max(TimeDelta::Zero(), next_task.due_time() - CurrentTime());
+  if (delay <= TimeDelta::Zero()) {
+    delay = TimeDelta::Micros(1);
+  }
+
+  if (high_resolution_timer_.IsValid()) {
+    if (high_resolution_timer_.StartOneShot(delay))
+      return;
+    LOGW("High-resolution waitable timer failed; permanently falling back: {}",
+         ::GetLastError());
+    high_resolution_timer_.Close();
+  }
+
   uint32_t milliseconds = delay.RoundUpTo(TimeDelta::Millis(1)).ms<uint32_t>();
+  milliseconds = std::max<uint32_t>(1, milliseconds);
   if (!timer_.StartOneShotTimer(milliseconds))
     timer_id_ = ::SetTimer(nullptr, 0, milliseconds, nullptr);
 }
 
 void TaskQueueWin::CancelTimers() {
+  high_resolution_timer_.Cancel();
   timer_.Cancel();
   if (timer_id_) {
     ::KillTimer(nullptr, timer_id_);

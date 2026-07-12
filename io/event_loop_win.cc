@@ -27,9 +27,10 @@ inline long MaskToNetworkEvents(SocketEventMask mask) {
 // Construction / destruction
 // ---------------------------------------------------------------------------
 
-EventLoopWin::EventLoopWin()
+EventLoopWin::EventLoopWin(bool enable_high_resolution_timer)
     : wakeup_ev_(::WSACreateEvent()),
       socket_ev_(::WSACreateEvent()),
+      high_resolution_timer_(enable_high_resolution_timer),
       stop_(false),
       attached_(false) {
   DCHECK(wakeup_ev_ != WSA_INVALID_EVENT)
@@ -110,9 +111,11 @@ void EventLoopWin::RunEventLoopOnce(TimeDelta default_timeout) {
   // Fixed-size array: no heap allocation per call.
   // Indices must match the WSA_*_EVENT macros defined above.
   const std::array<WSAEVENT, 3> events = {
-      wakeup_ev_,                   // [0] WSA_WAKEUP_EVENT
-      *timer_ev_.event_for_wait(),  // [1] WSA_TIMER_EVENT
-      socket_ev_,                   // [2] WSA_SOCKET_EVENT
+      wakeup_ev_,  // [0] WSA_WAKEUP_EVENT
+      high_resolution_timer_.IsValid()
+          ? high_resolution_timer_.handle()
+          : *timer_ev_.event_for_wait(),  // [1] WSA_TIMER_EVENT
+      socket_ev_,                         // [2] WSA_SOCKET_EVENT
   };
 
   DWORD wait_result =
@@ -233,6 +236,7 @@ void EventLoopWin::ProcessPendingTasks() {
 void EventLoopWin::ProcessTimerTasksUpTo(Timestamp now) {
   // Cancel the current one-shot timer before running tasks.  Tasks may post
   // new delayed tasks, and StartOneShotTimer() requires timer_id_ == 0.
+  high_resolution_timer_.Cancel();
   timer_ev_.Cancel();
 
   // Extract all due tasks under the lock, then run them outside the lock so
@@ -306,25 +310,36 @@ void EventLoopWin::ProcessSocketEvents() {
 }
 
 void EventLoopWin::ScheduleNextTimer() {
-  // Compute delay_ms under the lock (Timestamp has no default constructor).
-  UINT delay_ms;
+  TimeDelta remaining = TimeDelta::Zero();
   {
     MutexLock lock(&pending_lock_);
     if (timer_tasks_.empty()) {
+      high_resolution_timer_.Cancel();
       timer_ev_.Cancel();
       return;
     }
     Timestamp next = timer_tasks_.top().due_time();
-    TimeDelta remaining = next - CurrentTimestamp();
-    delay_ms =
-        remaining > TimeDelta::Zero()
-            ? static_cast<UINT>(remaining.RoundUpTo(TimeDelta::Millis(1)).ms())
-            : 1u;
+    remaining = next - CurrentTimestamp();
   }
 
-  // Cancel any running timer before starting a new one; StartOneShotTimer()
-  // requires timer_id_ == 0.
+  high_resolution_timer_.Cancel();
   timer_ev_.Cancel();
+
+  if (remaining <= TimeDelta::Zero()) {
+    remaining = TimeDelta::Micros(1);
+  }
+
+  if (high_resolution_timer_.IsValid()) {
+    if (high_resolution_timer_.StartOneShot(remaining))
+      return;
+    LOGW("High-resolution waitable timer failed; permanently falling back: {}",
+         ::GetLastError());
+    high_resolution_timer_.Close();
+  }
+
+  UINT delay_ms =
+      static_cast<UINT>(remaining.RoundUpTo(TimeDelta::Millis(1)).ms());
+  delay_ms = std::max<UINT>(1, delay_ms);
   timer_ev_.StartOneShotTimer(delay_ms);
 }
 

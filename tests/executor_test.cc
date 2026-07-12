@@ -93,6 +93,25 @@ TEST(ExecutorTest, PostDelayedZero) {
   EXPECT_TRUE(event.Wait(TimeDelta::Seconds(1)));
 }
 
+TEST(ExecutorTest, PostDelayedTaskWithMicrosecondDelay) {
+  auto queue = std::make_unique<Executor>("PostDelayedTaskWithMicrosecondDelay",
+                                          ThreadPriority::kHigh, true);
+  Event event;
+  const Timestamp deadline =
+      CurrentTimestamp() + TimeDelta::Micros(500);
+  Timestamp executed_at = deadline;
+
+  queue->PostDelayedTask(
+      [&] {
+        executed_at = CurrentTimestamp();
+        event.Set();
+      },
+      TimeDelta::Micros(500));
+
+  EXPECT_TRUE(event.Wait(TimeDelta::Seconds(1)));
+  EXPECT_GE(executed_at, deadline);
+}
+
 TEST(ExecutorTest, PostFromQueue) {
   auto queue = CreateExecutor("PostFromQueue");
   Event event;

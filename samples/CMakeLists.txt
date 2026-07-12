@@ -44,6 +44,23 @@ endif()
 
 set_target_properties(async_demo PROPERTIES FOLDER "${PROJECT_NAME}/samples")
 
+add_executable(microsecond_delayed_task_demo
+  microsecond_delayed_task_demo.cc
+)
+
+target_link_libraries(microsecond_delayed_task_demo
+  PRIVATE
+    ${PROJECT_NAME}
+)
+
+if(MSVC)
+  target_compile_options(microsecond_delayed_task_demo PRIVATE /W4)
+endif()
+
+set_target_properties(microsecond_delayed_task_demo PROPERTIES
+  FOLDER "${PROJECT_NAME}/samples"
+)
+
 add_executable(socket_demo
   socket_demo.cc
 )

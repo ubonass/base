@@ -9,6 +9,7 @@
 //   1. <winsock2.h> must precede <windows.h> to avoid winsock/winsock2 conflicts.
 //   2. <mmsystem.h> requires <windows.h> to have been included first.
 #include "multimedia_timer.h"
+#include "high_resolution_timer_win.h"
 // clang-format on
 #include "checks.h"
 #include "delayed_task.h"
@@ -16,12 +17,11 @@
 #include "mutex.h"
 #include "units/timestamp.h"
 
-
 namespace base {
 
 class EventLoopWin : public EventLoop {
  public:
-  EventLoopWin();
+  explicit EventLoopWin(bool enable_high_resolution_timer = true);
   ~EventLoopWin() override;
 
   bool SupportsEdgeTriggered() const override { return false; }
@@ -82,6 +82,7 @@ class EventLoopWin : public EventLoop {
  private:
   WSAEVENT wakeup_ev_;
   WSAEVENT socket_ev_;
+  HighResolutionTimerWin high_resolution_timer_;
   MultimediaTimer timer_ev_;
   // Pass WSA_INFINITE (0xFFFFFFFF) to WSAWaitForMultipleEvents to wait forever.
   static constexpr DWORD kForeverMs = WSA_INFINITE;
