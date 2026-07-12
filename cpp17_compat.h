@@ -6,8 +6,16 @@
 
 #include <type_traits>
 
+// MSVC reports an outdated __cplusplus value unless /Zc:__cplusplus is
+// enabled, while _MSVC_LANG always reflects the active /std: mode.
+#if defined(_MSVC_LANG)
+#define BASE_CPLUSPLUS _MSVC_LANG
+#else
+#define BASE_CPLUSPLUS __cplusplus
+#endif
+
 // --- Variable templates (C++17 <type_traits>) ---
-#if __cplusplus < 201703L
+#if BASE_CPLUSPLUS < 201703L
 namespace std {
 template <class T>
 constexpr bool is_floating_point_v = is_floating_point<T>::value;
@@ -24,7 +32,7 @@ constexpr bool is_base_of_v = is_base_of<Base, Derived>::value;
 
 // --- inline variables (C++17) ---
 // GCC < 7 does not accept `inline` on variable declarations.
-#if __cplusplus >= 201703L
+#if BASE_CPLUSPLUS >= 201703L
 #define BASE_INLINE_CONSTEXPR inline constexpr
 #define BASE_INLINE_VAR       inline
 #else
@@ -34,7 +42,7 @@ constexpr bool is_base_of_v = is_base_of<Base, Derived>::value;
 
 // --- [[maybe_unused]] (C++17 attribute) ---
 // GCC < 7 warns (and -Werror promotes it to an error) on [[maybe_unused]].
-#if __cplusplus >= 201703L
+#if BASE_CPLUSPLUS >= 201703L
 #define BASE_MAYBE_UNUSED [[maybe_unused]]
 #elif defined(__GNUC__)
 #define BASE_MAYBE_UNUSED __attribute__((unused))
