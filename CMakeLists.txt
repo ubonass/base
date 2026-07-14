@@ -122,8 +122,6 @@ add_library(${PROJECT_NAME} STATIC
   strings/string_format.cc
   strings/string_builder.cc
   sequence_checker_internal.cc
-  # task_queue/task_queue_stdlib.cc
-  # task_queue/task_queue_factory.cc
 )
 
 target_sources(${PROJECT_NAME} PRIVATE
@@ -154,7 +152,6 @@ target_sources(${PROJECT_NAME} PRIVATE
 if(APPLE)
   target_sources(${PROJECT_NAME} PRIVATE
     gcd_helpers.m
-    task_queue/task_queue_gcd.cc
   )
   target_link_libraries(${PROJECT_NAME} PUBLIC "-framework Foundation")
 endif()

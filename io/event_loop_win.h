@@ -57,13 +57,11 @@ class EventLoopWin : public EventLoop {
     WakeUp();
   }
 
-  void PostTaskImpl(absl::AnyInvocable<void() &&> task,
-                    const Location& location) override;
+  void PostTaskImpl(absl::AnyInvocable<void() &&> task) override;
 
   void PostDelayedTaskImpl(absl::AnyInvocable<void() &&> task,
                            TimeDelta delay,
-                           absl::optional<Timestamp> start_time,
-                           const Location& location) override;
+                           absl::optional<Timestamp> start_time) override;
 
   // Drains pending_ and runs all queued tasks (called on WSA_WAKEUP_EVENT).
   void ProcessPendingTasks();

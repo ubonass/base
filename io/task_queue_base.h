@@ -18,11 +18,6 @@
 
 namespace base {
 
-class Location {
- public:
-  static Location Current() { return Location(); }
-};
-
 // Asynchronously executes tasks in a way that guarantees that they're executed
 // in FIFO order and that tasks never overlap. Tasks may always execute on the
 // same worker thread and they may not. To DCHECK that tasks are executing on a
@@ -55,9 +50,8 @@ class TaskQueueBase {
   // Note that this guarantee does not apply to delayed tasks.
   //
   // May be called on any thread or task queue, including this task queue.
-  void PostTask(absl::AnyInvocable<void() &&> task,
-                const Location& location = Location::Current()) {
-    PostTaskImpl(std::move(task), location);
+  void PostTask(absl::AnyInvocable<void() &&> task) {
+    PostTaskImpl(std::move(task));
   }
 
   // Prefer PostDelayedTask() over PostDelayedHighPrecisionTask() whenever
@@ -85,9 +79,8 @@ class TaskQueueBase {
   // May be called on any thread or task queue, including this task queue.
   void PostDelayedTask(absl::AnyInvocable<void() &&> task,
                        TimeDelta delay,
-                       absl::optional<Timestamp> start_time = CurrentTimestamp(),
-                       const Location& location = Location::Current()) {
-    PostDelayedTaskImpl(std::move(task), delay, start_time, location);
+                       absl::optional<Timestamp> start_time = CurrentTimestamp()) {
+    PostDelayedTaskImpl(std::move(task), delay, start_time);
   }
 
   // Returns the task queue that is running the current thread.
@@ -110,15 +103,13 @@ class TaskQueueBase {
 
   // Subclasses should implement this method to support the behavior defined in
   // the PostTask and PostTaskTraits docs above.
-  virtual void PostTaskImpl(absl::AnyInvocable<void() &&> task,
-                            const Location& location) = 0;
+  virtual void PostTaskImpl(absl::AnyInvocable<void() &&> task) = 0;
 
   // Subclasses should implement this method to support the behavior defined in
   // the PostDelayedTask docs above.
   virtual void PostDelayedTaskImpl(absl::AnyInvocable<void() &&> task,
                                    TimeDelta delay,
-                                   absl::optional<Timestamp> start_time,
-                                   const Location& location) = 0;
+                                   absl::optional<Timestamp> start_time) = 0;
 
   // Users of the TaskQueue should call Stop() before deleting this object.
   virtual ~TaskQueueBase() = default;

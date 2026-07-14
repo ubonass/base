@@ -25,10 +25,6 @@ base/
 │   ├── task_queue_base.h/cc
 │   ├── delayed_task.h
 │   └── multimedia_timer.h  # Windows 高精度定时器
-├── task_queue/             # 跨平台任务队列
-│   ├── task_queue_stdlib   # std::thread 实现
-│   ├── task_queue_gcd      # Apple GCD 实现
-│   └── task_queue_win      # Windows 线程池实现
 ├── units/                  # 时间单位
 │   ├── time_delta.h/cc
 │   ├── timestamp.h/cc
@@ -49,7 +45,6 @@ base/
 │   ├── event_test.cc
 │   ├── executor_test.cc
 │   ├── socket_test.cc
-│   ├── task_queue_test.cc
 │   └── type_reflect_test.cc
 ├── logging.h/cc            # 日志系统（基于 fmt）
 ├── checks.h/cc             # 断言与检查

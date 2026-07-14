@@ -64,13 +64,11 @@ class LibeventEventLoop : public EventLoop {
     WakeUp();
   }
 
-  void PostTaskImpl(absl::AnyInvocable<void() &&> task,
-                    const Location& location) override;
+  void PostTaskImpl(absl::AnyInvocable<void() &&> task) override;
 
   void PostDelayedTaskImpl(absl::AnyInvocable<void() &&> task,
                            TimeDelta delay,
-                           absl::optional<Timestamp> start_time,
-                           const Location& location) override;
+                           absl::optional<Timestamp> start_time) override;
 
   event_base* base() { return base_; }
 

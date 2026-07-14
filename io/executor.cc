@@ -68,18 +68,16 @@ bool Executor::IsCurrent() const {
   return event_loop_->IsCurrent();
 }
 
-void Executor::PostTask(absl::AnyInvocable<void() &&> task,
-                        const Location& location) {
+void Executor::PostTask(absl::AnyInvocable<void() &&> task) {
   // Delegate directly to the EventLoop's thread-safe task queue.
-  event_loop_->PostTask(std::move(task), location);
+  event_loop_->PostTask(std::move(task));
 }
 
 void Executor::PostDelayedTask(absl::AnyInvocable<void() &&> task,
                                TimeDelta delay,
-                               absl::optional<Timestamp> start_time,
-                               const Location& location) {
+                               absl::optional<Timestamp> start_time) {
   // Delegate to the EventLoop which handles timer scheduling internally.
-  event_loop_->PostDelayedTask(std::move(task), delay, start_time, location);
+  event_loop_->PostDelayedTask(std::move(task), delay, start_time);
 }
 
 void Executor::RunThreadMain() {

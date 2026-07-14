@@ -179,8 +179,7 @@ void EventLoopWin::ClearCurrentThread() {
 // Task posting
 // ---------------------------------------------------------------------------
 
-void EventLoopWin::PostTaskImpl(absl::AnyInvocable<void() &&> task,
-                                const Location& location) {
+void EventLoopWin::PostTaskImpl(absl::AnyInvocable<void() &&> task) {
   MutexLock lock(&pending_lock_);
   pending_.push(std::move(task));
   WakeUp();
@@ -188,15 +187,14 @@ void EventLoopWin::PostTaskImpl(absl::AnyInvocable<void() &&> task,
 
 void EventLoopWin::PostDelayedTaskImpl(absl::AnyInvocable<void() &&> task,
                                        TimeDelta delay,
-                                       absl::optional<Timestamp> start_time,
-                                       const Location& location) {
+                                       absl::optional<Timestamp> start_time) {
   Timestamp now = CurrentTimestamp();
   if (start_time && now > *start_time) {
     delay -= (now - *start_time);
   }
 
   if (delay <= TimeDelta::Zero()) {
-    PostTaskImpl(std::move(task), location);
+    PostTaskImpl(std::move(task));
     return;
   }
 

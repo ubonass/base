@@ -56,16 +56,14 @@ class Executor {
   bool IsCurrent() const;
 
   // Posts |task| for immediate execution on the background thread.
-  // Safe to call from any thread.  |location| is used for diagnostics.
-  void PostTask(absl::AnyInvocable<void() &&> task,
-                const Location& location = Location());
+  // Safe to call from any thread.
+  void PostTask(absl::AnyInvocable<void() &&> task);
 
   // Posts |task| to run after |delay| has elapsed, measured from |start_time|
   // (defaults to now).  Safe to call from any thread.
   void PostDelayedTask(absl::AnyInvocable<void() &&> task,
                        TimeDelta delay,
-                       absl::optional<Timestamp> start_time = CurrentTimestamp(),
-                       const Location& location = Location());
+                       absl::optional<Timestamp> start_time = CurrentTimestamp());
 
   // Provides direct access to the underlying EventLoop for socket registration
   // and other I/O operations.  The non-const overload must only be used from
