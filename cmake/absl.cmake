@@ -16,7 +16,9 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND
   set(_absl_tag "20220623.0")
   message(STATUS "Abseil: GCC ${CMAKE_CXX_COMPILER_VERSION} < 7, using tag ${_absl_tag}")
 else()
-  set(_absl_tag "20240722.0")
+  # set(_absl_tag "20240722.0")
+  # set(_absl_tag "20250512.0")
+  set(_absl_tag "lts_2025_05_12")
 endif()
 
 FetchContent_Declare(
