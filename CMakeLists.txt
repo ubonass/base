@@ -124,6 +124,9 @@ add_library(${PROJECT_NAME} STATIC
   sequence_checker_internal.cc
 )
 
+add_library(base::base ALIAS ${PROJECT_NAME})
+target_compile_features(${PROJECT_NAME} PUBLIC cxx_std_17)
+
 target_sources(${PROJECT_NAME} PRIVATE
   io/task_queue_base.cc
   io/executor.cc
